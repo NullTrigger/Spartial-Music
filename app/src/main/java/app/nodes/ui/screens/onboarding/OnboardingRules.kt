@@ -35,6 +35,22 @@ object OnboardingRules {
     fun normalizedUsername(raw: String): String =
         raw.trim().ifEmpty { DEFAULT_USERNAME }
 
+    /**
+     * A profile name that fits the same rules, derived from the signed-in
+     * account's display name. Account names can contain anything and are often
+     * longer than this field allows, so unsupported characters are dropped and
+     * the result is shortened rather than rejecting the account outright.
+     */
+    fun suggestedUsername(raw: String): String? {
+        val cleaned = raw
+            .replace(Regex("[^\\p{L}\\p{N} ._-]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(MAX_NAME_LENGTH)
+            .trim()
+        return cleaned.takeIf { NAME_PATTERN.matches(it) }
+    }
+
     fun isValidUsername(raw: String): Boolean =
         NAME_PATTERN.matches(normalizedUsername(raw))
 

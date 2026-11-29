@@ -41,6 +41,8 @@ class YouTubeSignIn @Inject constructor(
 
     fun currentEmail(): String? = null
 
+    fun currentDisplayName(): String? = null
+
     fun rememberTokenForTests(token: String?) = Unit
 
     fun signInIntent(): Intent? = null

@@ -86,7 +86,16 @@ class OnboardingViewModel @Inject constructor(
                     } else {
                         OnboardingRules.clampAvatar(stored.profileAvatarId)
                     },
-                    username = if (current.seeded) current.username else stored.profileDisplayName,
+                    username = when {
+                        !current.seeded -> stored.profileDisplayName
+                        // A sign-in can land while this screen already exists.
+                        // Adopt the account name there too, but never replace a
+                        // name the user has typed themselves.
+                        current.username == OnboardingRules.DEFAULT_USERNAME &&
+                            stored.profileDisplayName != OnboardingRules.DEFAULT_USERNAME ->
+                            stored.profileDisplayName
+                        else -> current.username
+                    },
                     seeded = true,
                 )
             }
@@ -140,6 +149,8 @@ class OnboardingViewModel @Inject constructor(
             when (signIn.completeSignIn(data)) {
                 SignInState.SignedIn -> {
                     settings.setYoutubeAccount(signIn.currentEmail(), true)
+                    OnboardingRules.suggestedUsername(signIn.currentDisplayName().orEmpty())
+                        ?.let { settings.adoptProfileNameIfDefault(it) }
                     _state.value = _state.value.copy(signedIn = true, notice = null)
                     onSignedIn()
                 }

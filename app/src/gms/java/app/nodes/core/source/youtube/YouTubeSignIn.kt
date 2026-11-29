@@ -51,11 +51,16 @@ class YouTubeSignIn @Inject constructor(
     @Volatile
     private var accountEmail: String? = null
 
+    @Volatile
+    private var accountName: String? = null
+
     val isConfigured: Boolean get() = BuildConfig.YOUTUBE_OAUTH_CLIENT_ID.isNotBlank()
 
     fun currentToken(): String? = accessToken
 
     fun currentEmail(): String? = accountEmail
+
+    fun currentDisplayName(): String? = accountName
 
     fun rememberTokenForTests(token: String?) {
         accessToken = token
@@ -89,6 +94,7 @@ class YouTubeSignIn @Inject constructor(
             val token = GoogleAuthUtil.getToken(context, googleAccount, "oauth2:$YOUTUBE_READONLY")
             accessToken = token
             accountEmail = account.email
+            accountName = account.displayName
             _state.value = SignInState.SignedIn
             SignInState.SignedIn
         } catch (e: ApiException) {
@@ -105,6 +111,7 @@ class YouTubeSignIn @Inject constructor(
     fun signOut() {
         accessToken = null
         accountEmail = null
+        accountName = null
         _state.value = SignInState.SignedOut
         runCatching { GoogleSignIn.getClient(context, options()).signOut() }
     }

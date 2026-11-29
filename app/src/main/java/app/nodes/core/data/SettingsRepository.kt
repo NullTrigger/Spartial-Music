@@ -237,6 +237,17 @@ class SettingsRepository @Inject constructor(
         prefs[KEY_PROFILE_NAME] = name.trim().ifEmpty { DEFAULT_DISPLAY_NAME }
     }
 
+    /**
+     * Adopts the signed-in account's name as the local profile only when the
+     * user has not chosen one yet. A name they typed is never overwritten.
+     */
+    suspend fun adoptProfileNameIfDefault(name: String) = dataStore.edit { prefs ->
+        val current = prefs[KEY_PROFILE_NAME].orBlankToNull()
+        if (current == null || current == DEFAULT_DISPLAY_NAME) {
+            prefs[KEY_PROFILE_NAME] = name.trim().ifEmpty { DEFAULT_DISPLAY_NAME }
+        }
+    }
+
     suspend fun setYoutubeAccount(email: String?, signedIn: Boolean) = dataStore.edit { prefs ->
         if (email == null) prefs.remove(KEY_YOUTUBE_EMAIL) else prefs[KEY_YOUTUBE_EMAIL] = email
         prefs[KEY_YOUTUBE_SIGNED_IN] = signedIn

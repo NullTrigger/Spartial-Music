@@ -43,6 +43,7 @@ import app.nodes.core.source.youtubemusic.InnerTubeAuth
 import app.nodes.core.source.youtubemusic.InnerTubeClient
 import app.nodes.ui.components.MessageBanner
 import app.nodes.ui.components.PageHeader
+import app.nodes.ui.screens.onboarding.OnboardingRules
 import app.nodes.ui.theme.SpartialBlack
 import app.nodes.ui.theme.SpartialGrey
 import app.nodes.ui.theme.SpartialAccent
@@ -94,6 +95,9 @@ class LoginViewModel @Inject constructor(
             } else {
                 auth.saveSession(cookie, visitorData, dataSyncId, account)
                 settings.setYoutubeAccount(account.email, true)
+                OnboardingRules.suggestedUsername(account.name)?.let { name ->
+                    settings.adoptProfileNameIfDefault(name)
+                }
                 _state.value = LoginUiState(signedIn = true)
             }
         }
