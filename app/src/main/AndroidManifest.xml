@@ -13,7 +13,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Local device audio. -->
+    <!-- Local device audio. AudioEffect (Equalizer, BassBoost, Virtualizer)
+         refuses to attach without this normal permission. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission
         android:name="android.permission.READ_MEDIA_AUDIO"
         tools:targetApi="33" />

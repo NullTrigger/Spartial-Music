@@ -118,15 +118,22 @@ class PlaybackService : MediaSessionService() {
         // effects are recreated (and re-configured) on every announcement.
         exoPlayer.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
-                    scope.launch { equalizerController.get().onAudioSessionChanged(audioSessionId) }
-                }
+                attachEqualizer(audioSessionId)
+            }
+
+            // A session can exist before its audio sink is ready, in which case
+            // the effects are refused and the id never changes. Retry once the
+            // player actually has audio, so one early failure does not leave
+            // the screen permanently saying the device has no equalizer.
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) attachEqualizer(exoPlayer.audioSessionId)
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) attachEqualizer(exoPlayer.audioSessionId)
             }
         })
-        val initialSessionId = exoPlayer.audioSessionId
-        if (initialSessionId != C.AUDIO_SESSION_ID_UNSET) {
-            scope.launch { equalizerController.get().onAudioSessionChanged(initialSessionId) }
-        }
+        attachEqualizer(exoPlayer.audioSessionId)
 
         // Tapping the media notification re-opens the app. The intent must be
         // immutable on API 31+ and updatable, or Media3 re-fires a stale one.
@@ -256,6 +263,12 @@ class PlaybackService : MediaSessionService() {
         val player = mediaSession?.player
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
             stopSelf()
+        }
+    }
+
+    private fun attachEqualizer(audioSessionId: Int) {
+        if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+            scope.launch { equalizerController.get().onAudioSessionChanged(audioSessionId) }
         }
     }
 
