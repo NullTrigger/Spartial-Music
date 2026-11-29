@@ -266,6 +266,10 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    // C.AUDIO_SESSION_ID_UNSET is a Media3 unstable constant. onCreate and
+    // onTaskRemoved already opt in; this helper is called from the player
+    // listener outside that scope.
+    @androidx.annotation.OptIn(UnstableApi::class)
     private fun attachEqualizer(audioSessionId: Int) {
         if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
             scope.launch { equalizerController.get().onAudioSessionChanged(audioSessionId) }
