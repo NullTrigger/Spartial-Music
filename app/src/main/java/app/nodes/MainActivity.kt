@@ -32,6 +32,7 @@ import app.nodes.core.data.AppSettings
 import app.nodes.core.crash.CrashReport
 import app.nodes.core.crash.CrashStore
 import app.nodes.core.data.SettingsRepository
+import app.nodes.core.source.youtubemusic.InnerTubeAuth
 import app.nodes.ui.navigation.SpartialApp
 import app.nodes.ui.screens.crash.CrashActivity
 import app.nodes.ui.screens.crash.CrashDialog
@@ -47,6 +48,9 @@ class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var settings: SettingsRepository
+
+    @Inject
+    lateinit var innerTubeAuth: InnerTubeAuth
 
     @Volatile
     private var settingsLoaded = false
@@ -77,6 +81,14 @@ class MainActivity : FragmentActivity() {
                     appSettings = current
                     settingsLoaded = true
                 }
+            }
+
+            // Installs that signed in before account names were adopted keep
+            // the default profile name. Pick the name up from the stored
+            // session once, without overwriting a name the user chose.
+            LaunchedEffect(Unit) {
+                OnboardingRules.suggestedUsername(innerTubeAuth.account.value?.name.orEmpty())
+                    ?.let { settings.adoptProfileNameIfDefault(it) }
             }
 
             val current = appSettings
