@@ -15,13 +15,14 @@ import androidx.room.RoomDatabase
         PlayHistoryEntity::class,
         PlaylistEntity::class,
         PlaylistTrackEntity::class,
+        PinnedRemotePlaylistEntity::class,
         FollowedArtistEntity::class,
         PendingLikeEntity::class,
         RemoteCacheEntity::class,
         QueueItemEntity::class,
         QueueStateEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class SpartialDatabase : RoomDatabase() {

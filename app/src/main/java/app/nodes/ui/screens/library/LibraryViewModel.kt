@@ -60,7 +60,15 @@ class LibraryViewModel @Inject constructor(
      * stays on screen instead of emptying it.
      */
     val state: StateFlow<LibraryUiState> = combine(
-        combine(library.playlists, remotePlaylists) { local, remote -> local + remote },
+        combine(
+            library.playlists,
+            remotePlaylists,
+            library.pinnedRemotePlaylistIds,
+        ) { local, remote, pinned ->
+            local + remote.map { playlist ->
+                playlist.copy(isPinned = playlist.id in pinned)
+            }
+        },
         combine(library.likedTracks, remoteLiked) { local, remote ->
             (local + remote).distinctBy { it.id }
         },

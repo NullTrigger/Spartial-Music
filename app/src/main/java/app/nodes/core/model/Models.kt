@@ -140,11 +140,13 @@ data class Playlist(
     val artworkUri: String? = null,
     val trackCount: Int = 0,
     val sourceId: SourceId = SourceId.LOCAL,
+    /** True when the provider card is an album page, which takes no added tracks. */
+    val isAlbum: Boolean = false,
     val ownerName: String? = null,
     val externalUrl: String? = null,
     /** Local playlists carry their creation time; provider collections may not. */
     val createdAt: Long? = null,
-    /** Pinned to the library's Pins row. Remote cards are never pinned. */
+    /** Pinned to the library's Pins row. Remote pins live in their own table. */
     val isPinned: Boolean = false,
 ) {
     val isLocal: Boolean get() = sourceId == SourceId.LOCAL

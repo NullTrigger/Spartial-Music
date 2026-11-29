@@ -139,6 +139,26 @@ private val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
+/**
+ * v7 adds pins for account playlists. The playlist content still lives on
+ * YouTube; this table only remembers which ids the user pinned, so the Library
+ * can mark the fetched cards and show them in the Pins row. Nothing existing is
+ * touched.
+ */
+private val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `pinned_remote_playlists` (
+                `playlistId` TEXT NOT NULL,
+                `pinnedAt` INTEGER NOT NULL,
+                PRIMARY KEY(`playlistId`)
+            )
+            """.trimIndent(),
+        )
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
@@ -181,7 +201,14 @@ object AppModule {
             // Every version has a real migration. The cache is never wiped to
             // pick up a schema change: likes, history and playlists live in
             // the same database (development_guide.md).
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+                MIGRATION_6_7,
+            )
             .build()
 
     @Provides

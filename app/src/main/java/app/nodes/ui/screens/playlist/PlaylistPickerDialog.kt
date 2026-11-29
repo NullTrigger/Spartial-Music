@@ -25,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,10 @@ fun PlaylistPickerDialog(
     var creating by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
 
+    // The account half is fetched by the view model; ask for it again each
+    // time the dialog opens so a list made elsewhere is not missing.
+    LaunchedEffect(viewModel) { viewModel.refreshAccountPlaylists() }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF15171B),
@@ -95,8 +100,19 @@ fun PlaylistPickerDialog(
                                 style = MaterialTheme.typography.titleSmall,
                                 color = SpartialWhite,
                             )
+                            val subtitle = when {
+                                playlist.isLocal ->
+                                    stringResource(R.string.playlist_track_count, playlist.trackCount)
+
+                                playlist.trackCount > 0 -> stringResource(
+                                    R.string.playlist_remote_track_count,
+                                    playlist.trackCount,
+                                )
+
+                                else -> stringResource(R.string.playlist_remote_kicker)
+                            }
                             Text(
-                                text = stringResource(R.string.playlist_track_count, playlist.trackCount),
+                                text = subtitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = SpartialGrey,
                             )

@@ -39,7 +39,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nodes.R
@@ -250,7 +253,7 @@ private fun PresetChip(
 /**
  * One device band: a vertical slider between the platform's own dB limits.
  * Drags report deltas, so no gesture ever starts from a stale level, and the
- * whole 44dp column is the touch target for TalkBack and fingers alike.
+ * whole 52dp column is the touch target for TalkBack and fingers alike.
  */
 @Composable
 private fun BandSlider(
@@ -262,19 +265,28 @@ private fun BandSlider(
     val freqLabel = bandFrequencyLabel(band.centerFreqMilliHz)
     val talkback = stringResource(R.string.eq_band_talkback, freqLabel, levelDb)
     val range = band.maxLevelDb - band.minLevelDb
+    // labelSmall's 1.6sp tracking is meant for section headers. On the old
+    // 44dp column it made "-10.0 dB" and "14.0 kHz" wrap at the worst moment:
+    // the extra line changed the column height and shoved the slider down.
+    val numberStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(44.dp),
+        modifier = Modifier.width(52.dp),
     ) {
         Text(
             text = stringResource(R.string.eq_band_value, levelDb),
-            style = MaterialTheme.typography.labelSmall,
+            style = numberStyle,
             color = SpartialGrey,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(6.dp))
         Box(
             modifier = Modifier
-                .width(44.dp)
+                .width(52.dp)
                 .height(150.dp)
                 .semantics { contentDescription = talkback }
                 .pointerInput(band.index, enabled) {
@@ -317,8 +329,13 @@ private fun BandSlider(
         Spacer(Modifier.height(6.dp))
         Text(
             text = freqLabel,
-            style = MaterialTheme.typography.labelSmall,
+            style = numberStyle,
             color = SpartialGrey,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

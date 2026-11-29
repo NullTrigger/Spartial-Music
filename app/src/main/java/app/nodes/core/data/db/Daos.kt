@@ -220,6 +220,21 @@ interface LibraryDao {
     @Query("UPDATE user_playlists SET pinnedAt = :at WHERE id = :id")
     suspend fun setPinned(id: String, at: Long?)
 
+    /** Remote playlist ids the user pinned; the playlists stay on YouTube. */
+    @Query("SELECT playlistId FROM pinned_remote_playlists")
+    fun pinnedRemotePlaylistIds(): Flow<List<String>>
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM pinned_remote_playlists WHERE playlistId = :playlistId)",
+    )
+    suspend fun isRemotePinned(playlistId: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun pinRemotePlaylist(pin: PinnedRemotePlaylistEntity)
+
+    @Query("DELETE FROM pinned_remote_playlists WHERE playlistId = :playlistId")
+    suspend fun unpinRemotePlaylist(playlistId: String)
+
     @Query(
         """
         SELECT t.* FROM tracks t

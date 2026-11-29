@@ -270,6 +270,53 @@ class YouTubeMusicSource @Inject constructor(
         return LikeSync(pushed = pushed, failed = failed)
     }
 
+    /** What adding one track to an account playlist from the picker managed. */
+    sealed interface PlaylistAdd {
+        data object Added : PlaylistAdd
+        data object AlreadyThere : PlaylistAdd
+        data object SignedOut : PlaylistAdd
+
+        /** The track is not on YouTube, so there is nothing to put in the list. */
+        data object NotMatched : PlaylistAdd
+        data object Failed : PlaylistAdd
+    }
+
+    /**
+     * Adds [track] to one of the account's own playlists, the write behind the
+     * "Add to playlist" picker when it lists a remote playlist.
+     *
+     * A track that already carries a video id needs no lookup; anything else is
+     * matched by title and artist the same way [pushPlaylist] matches a copied
+     * playlist. A video already in the list is reported as
+     * [PlaylistAdd.AlreadyThere] instead of appended a second time.
+     *
+     * Library cards name a playlist by its browse id ("VLPL..."), while the
+     * write endpoint names the bare id, so the browse prefix is dropped.
+     */
+    suspend fun addToPlaylist(playlistId: String, track: Track): PlaylistAdd {
+        if (!innerTube.isSignedIn) return PlaylistAdd.SignedOut
+        val videoId = track.videoId ?: matchVideoId(track) ?: return PlaylistAdd.NotMatched
+        val alreadyThere = runCatching {
+            innerTube.collection(playlistId, PLAYLIST_CHECK_LIMIT)
+                .tracks.any { it.videoId == videoId }
+        }.getOrDefault(false)
+        if (alreadyThere) return PlaylistAdd.AlreadyThere
+        val writeId = playlistId.removePrefix(BROWSE_PLAYLIST_PREFIX)
+        val ok = runCatching { innerTube.addToPlaylist(writeId, listOf(videoId)) }
+            .getOrDefault(false)
+        return if (ok) PlaylistAdd.Added else PlaylistAdd.Failed
+    }
+
+    /** Finds a YouTube video for a track that has no video id of its own. */
+    private suspend fun matchVideoId(track: Track): String? {
+        val query = listOf(track.title, track.artist).filter { it.isNotBlank() }
+            .joinToString(" ")
+        if (query.isBlank()) return null
+        return runCatching { innerTube.search(query, 3) }.getOrDefault(emptyList())
+            .firstOrNull { it.videoId != null }
+            ?.videoId
+    }
+
     /** What a playlist push managed: the new playlist, or what went wrong. */
     sealed interface PlaylistPush {
         data class Done(
@@ -479,5 +526,11 @@ class YouTubeMusicSource @Inject constructor(
         /** RemoteCache keys for the signed-in user's own lists. */
         const val MY_PLAYLISTS_KEY = "ytm:my-playlists"
         const val LIKED_SONGS_KEY = "ytm:liked-songs"
+
+        /** How much of a playlist is checked before appending, to catch a duplicate. */
+        const val PLAYLIST_CHECK_LIMIT = 200
+
+        /** A library playlist's browse id starts with this; writes use the bare id. */
+        const val BROWSE_PLAYLIST_PREFIX = "VL"
     }
 }

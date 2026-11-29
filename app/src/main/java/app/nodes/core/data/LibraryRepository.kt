@@ -7,6 +7,7 @@ package app.nodes.core.data
 
 import app.nodes.core.data.db.LibraryDao
 import app.nodes.core.data.db.LikedTrackEntity
+import app.nodes.core.data.db.PinnedRemotePlaylistEntity
 import app.nodes.core.data.db.PlayHistoryEntity
 import app.nodes.core.data.db.PlaylistEntity
 import app.nodes.core.data.db.QueueDao
@@ -76,6 +77,14 @@ class LibraryRepository @Inject constructor(
             )
         }
     }
+
+    /**
+     * Ids of the account playlists the user pinned. The playlists themselves
+     * stay on YouTube; this is only the local half that lets the Library mark
+     * the fetched cards and fill its Pins row.
+     */
+    val pinnedRemotePlaylistIds: Flow<Set<String>> =
+        libraryDao.pinnedRemotePlaylistIds().map { rows -> rows.toHashSet() }
 
     fun isLiked(trackId: String): Flow<Boolean> = libraryDao.isLiked(trackId)
 
@@ -257,14 +266,32 @@ class LibraryRepository @Inject constructor(
     }
 
     /**
-     * Pins a playlist to the library's Pins row, or unpins it. Local
-     * playlists only: a YouTube playlist has no row here. Returns the new
-     * state so callers can update their UI without re-reading the store.
+     * Pins a local playlist to the library's Pins row, or unpins it. Returns
+     * the new state so callers can update their UI without re-reading the
+     * store.
      */
     suspend fun setPinned(playlistId: String, pinned: Boolean): Boolean {
         libraryDao.setPinned(playlistId, if (pinned) System.currentTimeMillis() else null)
         return pinned
     }
+
+    /** Pins a YouTube Music playlist to the Pins row, or unpins it. */
+    suspend fun setRemotePinned(playlistId: String, pinned: Boolean) {
+        if (pinned) {
+            libraryDao.pinRemotePlaylist(
+                PinnedRemotePlaylistEntity(
+                    playlistId = playlistId,
+                    pinnedAt = System.currentTimeMillis(),
+                ),
+            )
+        } else {
+            libraryDao.unpinRemotePlaylist(playlistId)
+        }
+    }
+
+    /** Whether an account playlist is pinned, for the detail screen's menu. */
+    suspend fun isRemotePinned(playlistId: String): Boolean =
+        libraryDao.isRemotePinned(playlistId)
 
     // ------------------------------------------------------------------
     // Persisted queue

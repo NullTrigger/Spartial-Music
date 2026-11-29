@@ -261,10 +261,12 @@
     <string name="playlist_tracks">Tracks</string>
     <string name="playlist_shuffle">Shuffle</string>
     <string name="playlist_track_count">%1$d tracks</string>
+    <string name="playlist_remote_track_count">YouTube Music · %1$d tracks</string>
     <string name="playlist_picker_title">Add to playlist</string>
     <string name="playlist_added_to">Added to %1$s</string>
     <string name="playlist_already_in">Already in %1$s</string>
     <string name="playlist_add_failed">Could not update the playlist.</string>
+    <string name="playlist_add_not_found">This track is not on YouTube, so it cannot be added to that playlist.</string>
     <string name="playlist_remove_track">Remove from playlist</string>
     <string name="playlist_rename">Rename</string>
     <string name="playlist_rename_title">Rename playlist</string>

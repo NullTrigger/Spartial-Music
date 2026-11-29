@@ -186,7 +186,11 @@ class PlaylistDetailViewModel @Inject constructor(
                     // Room query over music the app has already seen.
                     runCatching { library.cacheTracks(result.data.tracks) }
                     _state.value = PlaylistUiState(
-                        playlist = result.data.playlist,
+                        playlist = result.data.playlist.copy(
+                            isPinned = runCatching {
+                                library.isRemotePinned(playlistId)
+                            }.getOrDefault(false),
+                        ),
                         tracks = result.data.tracks,
                         loading = false,
                     )
@@ -216,13 +220,18 @@ class PlaylistDetailViewModel @Inject constructor(
         }
     }
 
-    /** Pins or unpins the playlist; only local playlists are pinnable. */
+    /** Pins or unpins the playlist in the Library's Pins row. */
     fun togglePin() {
         val playlist = _state.value.playlist ?: return
-        if (!playlist.isLocal) return
         val target = !playlist.isPinned
         _state.value = _state.value.copy(playlist = playlist.copy(isPinned = target))
-        viewModelScope.launch { library.setPinned(playlist.id, target) }
+        viewModelScope.launch {
+            if (playlist.isLocal) {
+                library.setPinned(playlist.id, target)
+            } else {
+                library.setRemotePinned(playlist.id, target)
+            }
+        }
     }
 
     /**
@@ -443,21 +452,21 @@ fun PlaylistDetailScreen(
                                     menuOpen = false
                                     viewModel.setAllLiked(!allLiked)
                                 }
+                                PlaylistMenuItem(
+                                    label = stringResource(
+                                        if (playlist?.isPinned == true) {
+                                            R.string.action_unpin
+                                        } else {
+                                            R.string.action_pin
+                                        },
+                                    ),
+                                    icon = Icons.Rounded.PushPin,
+                                    enabled = playlist != null,
+                                ) {
+                                    menuOpen = false
+                                    viewModel.togglePin()
+                                }
                                 if (state.isLocal) {
-                                    PlaylistMenuItem(
-                                        label = stringResource(
-                                            if (playlist?.isPinned == true) {
-                                                R.string.action_unpin
-                                            } else {
-                                                R.string.action_pin
-                                            },
-                                        ),
-                                        icon = Icons.Rounded.PushPin,
-                                        enabled = true,
-                                    ) {
-                                        menuOpen = false
-                                        viewModel.togglePin()
-                                    }
                                     HorizontalDivider()
                                     PlaylistMenuItem(
                                         label = stringResource(R.string.playlist_rename),

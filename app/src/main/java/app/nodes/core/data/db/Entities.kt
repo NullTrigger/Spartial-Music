@@ -59,6 +59,18 @@ data class PlaylistEntity(
 )
 
 /**
+ * A YouTube Music playlist the user pinned. The playlist itself stays on the
+ * account; only the id and the pin time are kept locally, so the Library can
+ * put the fetched card in its Pins row. There is no title or artwork here:
+ * those would go stale, and the card is rendered from the fetched playlist.
+ */
+@Entity(tableName = "pinned_remote_playlists")
+data class PinnedRemotePlaylistEntity(
+    @PrimaryKey val playlistId: String,
+    val pinnedAt: Long,
+)
+
+/**
  * A playlist row. One track appears at most once per playlist: the unique
  * (playlistId, trackId) index is the invariant, added in schema v3.
  */

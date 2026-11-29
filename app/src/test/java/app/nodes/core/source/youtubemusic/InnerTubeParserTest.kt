@@ -105,6 +105,33 @@ class InnerTubeParserTest {
         assertEquals("Midnight Signals", card.artist)
     }
 
+    @Test
+    fun `library cards keep playlists and albums apart`() {
+        val root = json(
+            """
+            {"contents":{"sectionListRenderer":{"contents":[
+              {"musicShelfRenderer":{"contents":[
+                {"musicTwoRowItemRenderer":{
+                  "title":{"runs":[{"text":"Road Trip","navigationEndpoint":{"browseEndpoint":{
+                    "browseId":"VLPL123","browseEndpointContextSupportedConfigs":{
+                      "browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_PLAYLIST"}}}}}]},
+                  "subtitle":{"runs":[{"text":"12 songs"}]}}},
+                {"musicTwoRowItemRenderer":{
+                  "title":{"runs":[{"text":"Signal Bloom","navigationEndpoint":{"browseEndpoint":{
+                    "browseId":"MPRE1","browseEndpointContextSupportedConfigs":{
+                      "browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}}}]},
+                  "subtitle":{"runs":[{"text":"2026"}]}}}
+              ]}}
+            ]}}}
+            """.trimIndent(),
+        )
+
+        val cards = InnerTubeParser.libraryPlaylists(root)
+
+        assertEquals(listOf("Road Trip", "Signal Bloom"), cards.map { it.title })
+        assertEquals(listOf(false, true), cards.map { it.isAlbum })
+    }
+
     /**
      * The album-page row shape: no thumbnail, no subtitle column, the
      * duration in a fixed column, and the artist only in the play label.

@@ -516,6 +516,7 @@ internal object InnerTubeParser {
                 // it is opened.
                 trackCount = subtitleCount(row),
                 sourceId = SourceId.YOUTUBE_MUSIC,
+                isAlbum = pageType == PAGE_ALBUM,
                 externalUrl = "https://music.youtube.com/browse/$browseId",
             )
         }

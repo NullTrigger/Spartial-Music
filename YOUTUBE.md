@@ -263,6 +263,14 @@ What a sync does, and the endpoint behind each part:
   the track in the account's History; the app never reads its own history back
   from YouTube, and the ping is fire-and-forget so playback never waits on it.
 
+Two writes are user-initiated rather than part of that loop: *Copy to YouTube
+Music* on a local playlist, and adding a song to one of the account's own
+playlists from the *Add to playlist* picker (the same `browse/edit_playlist`
+call). Both run only when the user presses them and report the outcome in the
+UI; the auto-sync switch governs the automatic pass, not these explicit
+actions. The picker lists albums and playlists from the account's library but
+only offers the playlists, because an album page takes no added track.
+
 The loop itself (`core/sync/YouTubeSync.kt`) runs for the life of the process,
 looks at the clock every ten minutes, and syncs at most once every **thirty
 minutes** (Glossy's cooldown). **Sync now** runs it on demand. A sync that

@@ -611,13 +611,16 @@ fun SpartialApp(startOnboarding: Boolean = false) {
                     is PlaylistNotice.AlreadyExists ->
                         stringResource(R.string.playlist_already_in, notice.playlistName)
 
+                    PlaylistNotice.NotFound ->
+                        stringResource(R.string.playlist_add_not_found)
+
                     PlaylistNotice.Failed -> stringResource(R.string.playlist_add_failed)
                 },
                 onDismiss = pickerViewModel::clearNotice,
                 actionLabel = if (notice.canUndo) stringResource(R.string.action_undo) else null,
-                onAction = (notice as? PlaylistNotice.Added)?.let { added ->
-                    { pickerViewModel.undoAdd(added) }
-                },
+                onAction = (notice as? PlaylistNotice.Added)
+                    ?.takeIf { it.canUndo }
+                    ?.let { added -> { pickerViewModel.undoAdd(added) } },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding(),
