@@ -33,6 +33,9 @@ All notable changes to Spartial Music are documented here. The format follows
 
 ### Changed
 
+- A signed-in account's display name now replaces the default "Listener" profile
+  name; a name the user chose is never overwritten. Existing signed-in installs
+  adopt the account name the next time the app starts.
 - NetEase, KuGou and Paxsenix lyrics are **off by default** and only queried
   when the user switches them on; a one-time settings migration turns them off
   on updated installs to match fresh ones. Community sources (BetterLyrics,
@@ -49,6 +52,18 @@ All notable changes to Spartial Music are documented here. The format follows
 
 ### Fixed
 
+- YouTube Music playlists were missing from the "Add to playlist" picker, which
+  listed only local playlists. The picker now merges the signed-in account's
+  playlists and refreshes them when it opens.
+- YouTube Music playlists had no Pin action in their overflow menu; pinning is
+  now offered for remote playlists as well as local ones.
+- Equalizer band labels wrapped and pushed the sliders down at ±10 dB. Labels
+  are single-line and every band column has the same height.
+- The equalizer could report "not available on this device" after one early
+  audio-session failure. It now declares the required audio-settings permission
+  and retries when playback becomes ready.
+- A successful sign-in could leave the welcome screen stuck on "Sign in with
+  Google"; Google and WebView logins now go straight to avatar selection.
 - Home's banner led with the provider's front page, so a promotional video row
   filled a third of the screen with the song's name burnt into the artwork. The
   carousel now starts from the artists this device listens to, then recent
