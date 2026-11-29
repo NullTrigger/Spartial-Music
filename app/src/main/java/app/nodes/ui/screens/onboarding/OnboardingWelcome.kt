@@ -34,11 +34,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,16 +77,10 @@ fun OnboardingWelcomeScreen(
     val signInLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
-        viewModel.onGoogleSignInResult(result.resultCode, result.data)
-    }
-
-    // Only advance on the transition that means "this sign-in just worked".
-    // Arriving here already signed in (back from screen 2) must not bounce the
-    // user forward again.
-    var wasSignedIn by remember { mutableStateOf(state.signedIn) }
-    LaunchedEffect(state.signedIn) {
-        if (state.signedIn && !wasSignedIn) onContinue()
-        wasSignedIn = state.signedIn
+        // Navigate from the result itself. The signed-in flag is persistent,
+        // so observing it here would also bounce a user who deliberately came
+        // back from avatar selection.
+        viewModel.onGoogleSignInResult(result.resultCode, result.data, onSignedIn = onContinue)
     }
 
     val cards = remember {

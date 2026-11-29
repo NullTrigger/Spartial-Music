@@ -121,8 +121,17 @@ class OnboardingViewModel @Inject constructor(
     fun googleSignInIntent(): Intent? =
         if (_state.value.signInMode == OnboardingSignInMode.GOOGLE) signIn.signInIntent() else null
 
-    /** Result of the Play services sign-in activity. */
-    fun onGoogleSignInResult(resultCode: Int, data: Intent?) {
+    /**
+     * Result of the Play services sign-in activity. [onSignedIn] runs only
+     * after the account is stored, so the welcome screen can move straight to
+     * avatar selection instead of waiting for a state transition that may
+     * already have happened while the account picker was open.
+     */
+    fun onGoogleSignInResult(
+        resultCode: Int,
+        data: Intent?,
+        onSignedIn: () -> Unit = {},
+    ) {
         if (resultCode != Activity.RESULT_OK) {
             _state.value = _state.value.copy(notice = OnboardingNotice.SIGN_IN_CANCELLED)
             return
@@ -132,6 +141,7 @@ class OnboardingViewModel @Inject constructor(
                 SignInState.SignedIn -> {
                     settings.setYoutubeAccount(signIn.currentEmail(), true)
                     _state.value = _state.value.copy(signedIn = true, notice = null)
+                    onSignedIn()
                 }
 
                 is SignInState.Error -> {

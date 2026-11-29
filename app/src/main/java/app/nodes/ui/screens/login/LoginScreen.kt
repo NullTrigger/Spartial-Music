@@ -117,6 +117,7 @@ class LoginViewModel @Inject constructor(
 @Composable
 fun MusicLoginScreen(
     onBack: () -> Unit,
+    onSignedIn: () -> Unit,
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -134,7 +135,7 @@ fun MusicLoginScreen(
     }
 
     LaunchedEffect(state.signedIn) {
-        if (state.signedIn) onBack()
+        if (state.signedIn) onSignedIn()
     }
 
     BackHandler {

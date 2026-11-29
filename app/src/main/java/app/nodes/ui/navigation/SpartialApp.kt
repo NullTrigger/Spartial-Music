@@ -185,7 +185,19 @@ fun SpartialApp(startOnboarding: Boolean = false) {
             composable(Routes.ONBOARDING) {
                 OnboardingWelcomeScreen(
                     onContinue = { navController.navigate(Routes.ONBOARDING_PROFILE) },
-                    onOpenWebViewLogin = { navController.navigate(Routes.LOGIN) },
+                    onOpenWebViewLogin = { navController.navigate(Routes.ONBOARDING_LOGIN) },
+                )
+            }
+
+            composable(Routes.ONBOARDING_LOGIN) {
+                MusicLoginScreen(
+                    onBack = { navController.popBackStack() },
+                    onSignedIn = {
+                        navController.navigate(Routes.ONBOARDING_PROFILE) {
+                            popUpTo(Routes.ONBOARDING_LOGIN) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
 
@@ -454,7 +466,10 @@ fun SpartialApp(startOnboarding: Boolean = false) {
             }
 
             composable(Routes.LOGIN) {
-                MusicLoginScreen(onBack = { navController.popBackStack() })
+                MusicLoginScreen(
+                    onBack = { navController.popBackStack() },
+                    onSignedIn = { navController.popBackStack() },
+                )
             }
 
             composable(Routes.PLAYLIST_PATTERN) { entry ->

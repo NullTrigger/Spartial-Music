@@ -36,6 +36,7 @@ object Routes {
      * system back walks 3 -> 2 -> 1 and exits the app from 1.
      */
     const val ONBOARDING = "onboarding/welcome"
+    const val ONBOARDING_LOGIN = "onboarding/login"
     const val ONBOARDING_PROFILE = "onboarding/profile"
     const val ONBOARDING_ALL_SET = "onboarding/all-set"
 
@@ -43,7 +44,12 @@ object Routes {
     const val SETTINGS_PROFILE = "settings/profile"
 
     /** Routes that hide the floating bar and the mini player while they are up. */
-    val ONBOARDING_ROUTES = setOf(ONBOARDING, ONBOARDING_PROFILE, ONBOARDING_ALL_SET)
+    val ONBOARDING_ROUTES = setOf(
+        ONBOARDING,
+        ONBOARDING_LOGIN,
+        ONBOARDING_PROFILE,
+        ONBOARDING_ALL_SET,
+    )
 
     const val PLAYLIST_ARG = "playlistId"
     const val PLAYLIST_PATTERN = "playlist/{$PLAYLIST_ARG}"
