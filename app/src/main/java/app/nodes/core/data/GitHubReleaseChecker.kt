@@ -56,8 +56,20 @@ class GitHubReleaseChecker @Inject constructor(
 
     private fun matchingApkUrl(assets: org.json.JSONArray?, flavor: String, version: String): String? {
         val expectedNames = when (flavor) {
-            "gms" -> listOf("Spartial-Music-GMS.apk", "nodes-gms-$version.apk")
-            "foss" -> listOf("nodes-foss-$version.apk", "Spartial-Music-FOSS.apk")
+            "gms" -> listOf(
+                "app-gms-release-signed.apk",
+                "app-gms-release.apk",
+                "Spartial-Music-GMS.apk",
+                "Spartial-Music-GMS-$version.apk",
+                "nodes-gms-$version.apk",
+            )
+            "foss" -> listOf(
+                "app-foss-release-signed.apk",
+                "app-foss-release.apk",
+                "Spartial-Music-FOSS.apk",
+                "Spartial-Music-FOSS-$version.apk",
+                "nodes-foss-$version.apk",
+            )
             else -> return null
         }
         if (assets == null) return null
@@ -67,6 +79,13 @@ class GitHubReleaseChecker @Inject constructor(
             }
         }.toMap()
         return expectedNames.firstNotNullOfOrNull { name -> byName[name]?.takeIf(String::isNotBlank) }
+            // The workflow's asset name has changed before; keep the check useful
+            // when a signed or versioned name is not in the list above.
+            ?: byName.entries.firstOrNull { (name, url) ->
+                url.isNotBlank() &&
+                    name.endsWith(".apk", ignoreCase = true) &&
+                    name.contains(flavor, ignoreCase = true)
+            }?.value
     }
 
     companion object {

@@ -11,12 +11,15 @@ All notable changes to Spartial Music are documented here. The format follows
 > YouTube Music playlists now show up in “Add to playlist” and can be pinned.
 > The equalizer keeps its labels tidy and recovers from a failed audio session.
 > Sign-in takes you straight to avatar selection, and your account name becomes
-> your profile name.
+> your profile name. A notification now points you to a new APK when one is
+> published.
 >
 > ![Spartial Music update](docs/update-banner.png)
 
 ### ✨ Added
 
+- A notification when a newer APK is published to GitHub Releases. The app checks
+  twice a day and once at launch, then opens the matching APK download.
 - Lyrics provider credit: the source that answered is always shown under the
   lyrics.
 - "Additional lyric sources (third-party, unlicensed)" setting group for the
@@ -61,6 +64,8 @@ All notable changes to Spartial Music are documented here. The format follows
 
 ### 🐛 Fixed
 
+- The About screen's update check now recognises the signed APK names produced
+  by the release workflow, so a published APK is no longer reported as missing.
 - YouTube Music playlists were missing from the "Add to playlist" picker, which
   listed only local playlists. The picker now merges the signed-in account's
   playlists and refreshes them when it opens.

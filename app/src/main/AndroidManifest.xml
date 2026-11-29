@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The periodic release check is a persisted JobScheduler job. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Local device audio. AudioEffect (Equalizer, BassBoost, Virtualizer)
          refuses to attach without this normal permission. -->
@@ -68,6 +70,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/crash_paths" />
         </provider>
+
+        <!-- Checks GitHub Releases twice a day and notifies once per version. -->
+        <service
+            android:name=".core.update.UpdateCheckJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".playback.PlaybackService"

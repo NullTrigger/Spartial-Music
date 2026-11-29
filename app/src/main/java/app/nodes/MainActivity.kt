@@ -28,11 +28,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import app.nodes.core.data.AppSettings
 import app.nodes.core.crash.CrashReport
 import app.nodes.core.crash.CrashStore
 import app.nodes.core.data.SettingsRepository
 import app.nodes.core.source.youtubemusic.InnerTubeAuth
+import app.nodes.core.update.UpdateNotifier
 import app.nodes.ui.navigation.SpartialApp
 import app.nodes.ui.screens.crash.CrashActivity
 import app.nodes.ui.screens.crash.CrashDialog
@@ -42,6 +44,7 @@ import app.nodes.ui.theme.SpartialBlack
 import app.nodes.ui.theme.SpartialTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
@@ -51,6 +54,9 @@ class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var innerTubeAuth: InnerTubeAuth
+
+    @Inject
+    lateinit var updateNotifier: UpdateNotifier
 
     @Volatile
     private var settingsLoaded = false
@@ -137,22 +143,30 @@ class MainActivity : FragmentActivity() {
                 )
             }
 
-            NotificationPermissionRequest()
+            NotificationPermissionRequest(
+                onGranted = {
+                    // The launch-time check ran before the permission existed on
+                    // a first run; repeat it now that notifications can be posted.
+                    this@MainActivity.lifecycleScope.launch { updateNotifier.notifyIfAvailable() }
+                },
+            )
         }
     }
 }
 
 /**
- * Media notifications need POST_NOTIFICATIONS on Android 13+. Asked once, and
- * declining only costs the notification, not playback.
+ * Playback and update notifications need POST_NOTIFICATIONS on Android 13+.
+ * Asked when missing; declining only costs the notification, not playback.
  */
 @Composable
-private fun NotificationPermissionRequest() {
+private fun NotificationPermissionRequest(onGranted: () -> Unit) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) { }
+    ) { granted ->
+        if (granted) onGranted()
+    }
     LaunchedEffect(Unit) {
         val granted = ContextCompat.checkSelfPermission(
             context,

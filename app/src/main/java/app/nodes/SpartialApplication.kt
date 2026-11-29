@@ -10,6 +10,8 @@ import app.nodes.core.crash.AppLogger
 import app.nodes.core.crash.CrashReport
 import app.nodes.core.data.SettingsRepository
 import app.nodes.core.sync.YouTubeSync
+import app.nodes.core.update.UpdateCheckScheduler
+import app.nodes.core.update.UpdateNotifier
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
@@ -32,6 +34,9 @@ class SpartialApplication : Application(), ImageLoaderFactory {
     @Inject
     lateinit var youTubeSync: Lazy<YouTubeSync>
 
+    @Inject
+    lateinit var updateNotifier: UpdateNotifier
+
     /**
      * App-level scope for work that outlives a screen. The handler is the reason
      * it exists: a coroutine started here that fails has no caller to catch it,
@@ -51,6 +56,13 @@ class SpartialApplication : Application(), ImageLoaderFactory {
         // was doing, then the handler itself, before any Hilt graph is built.
         AppLogger.init(this)
         CrashReport.install(this)
+        UpdateCheckScheduler.schedule(this)
+
+        appScope.launch {
+            // Check once on launch as well as from the periodic job: a user who
+            // opens the app just after a release does not wait for the job.
+            updateNotifier.notifyIfAvailable()
+        }
 
         appScope.launch {
             // The auto-sync loop: idle unless the setting is on and an account

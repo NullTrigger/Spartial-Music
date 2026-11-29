@@ -322,6 +322,11 @@
     <string name="update_release_asset_missing">Version %1$s is available, but its APK asset was not found.</string>
     <string name="update_check_failed">Could not check GitHub Releases. Try again later.</string>
     <string name="update_open_release">Open matching APK download</string>
+    <string name="update_notification_channel">App updates</string>
+    <string name="update_notification_channel_description">A new Spartial Music APK is available.</string>
+    <string name="update_notification_title">Spartial Music %1$s is available</string>
+    <string name="update_notification_body">A new APK has been released. Tap to get it.</string>
+    <string name="update_notification_big_text">Spartial Music %1$s is ready. Tap to download the latest APK.</string>
     <string name="settings_storage">Cache</string>
     <string name="settings_storage_hint">Temporary artwork, lyrics and catalogue responses, plus user-saved offline audio.</string>
     <string name="settings_clear_thumbnails">Clear artwork and thumbnail cache</string>
