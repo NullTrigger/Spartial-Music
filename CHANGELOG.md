@@ -6,7 +6,16 @@ All notable changes to Spartial Music are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
+> 🎵 **The latest update**
+>
+> YouTube Music playlists now show up in “Add to playlist” and can be pinned.
+> The equalizer keeps its labels tidy and recovers from a failed audio session.
+> Sign-in takes you straight to avatar selection, and your account name becomes
+> your profile name.
+>
+> ![Spartial Music update](docs/update-banner.png)
+
+### ✨ Added
 
 - Lyrics provider credit: the source that answered is always shown under the
   lyrics.
@@ -31,7 +40,7 @@ All notable changes to Spartial Music are documented here. The format follows
   now**, keeping the signed-in account's likes, listening history and copied
   playlists in step at most every 30 minutes.
 
-### Changed
+### 🔄 Changed
 
 - A signed-in account's display name now replaces the default "Listener" profile
   name; a name the user chose is never overwritten. Existing signed-in installs
@@ -50,7 +59,7 @@ All notable changes to Spartial Music are documented here. The format follows
 - Unlike Glossy, the account sync starts off: every part of it writes to a real
   account, so it waits for the switch.
 
-### Fixed
+### 🐛 Fixed
 
 - YouTube Music playlists were missing from the "Add to playlist" picker, which
   listed only local playlists. The picker now merges the signed-in account's
@@ -80,7 +89,7 @@ All notable changes to Spartial Music are documented here. The format follows
   (`RDAMVM…`) rather than a bare video id, which could answer with the watch
   page's related-video layout and parse to nothing.
 
-### Security
+### 🔒 Security
 
 - Play services auth is `gmsImplementation` only; the `foss` flavour uses a
   stub and contains no Google binary.
@@ -90,7 +99,7 @@ All notable changes to Spartial Music are documented here. The format follows
   `music.youtube.com` or `accounts.google.com`.
 - `okhttp-logging` is no longer a dependency.
 
-### Privacy
+### 🛡️ Privacy
 
 - Listen Together ships with no default server; the first connection shows a
   one-time notice of exactly what is sent and that the server is third-party.
