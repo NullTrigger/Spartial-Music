@@ -81,14 +81,22 @@ import kotlinx.coroutines.delay
  * Posters listed in [upNextIds] are the queue's own next suggestions rather
  * than the provider's rails, and carry an "Up next" tag so the two sources are
  * never confused.
+ *
+ * The poster's own colour is carried out of the banner: [onActiveTrackChanged]
+ * reports the slide that is showing, and [wash] - the colour the caller derived
+ * from it - is what the artwork dissolves into at its foot. Home paints the
+ * band below from the same colour, so the two halves meet without a seam. This
+ * tinting exists only here; no other screen reads it.
  */
 @Composable
 fun HomeBannerCarousel(
     banners: List<Track>,
     loading: Boolean,
     onPlay: (Track, List<Track>) -> Unit,
+    onActiveTrackChanged: (Track) -> Unit,
     modifier: Modifier = Modifier,
     upNextIds: Set<String> = emptySet(),
+    wash: Color = SpartialBlack,
     header: @Composable () -> Unit = {},
 ) {
     if (banners.isEmpty()) {
@@ -148,6 +156,12 @@ fun HomeBannerCarousel(
 
     val height = bannerHeight()
     val active = pagerState.currentPage.mod(count)
+    val slide = banners[active]
+
+    // Reported so Home can take this poster's colour for the page beneath it.
+    // Home owns that colour and hands it back as [wash]: one animation, so the
+    // blend below the poster and the band below the banner can never disagree.
+    LaunchedEffect(slide) { onActiveTrackChanged(slide) }
 
     Box(modifier = modifier.fillMaxWidth().height(height)) {
         HorizontalPager(
@@ -163,8 +177,9 @@ fun HomeBannerCarousel(
             )
         }
 
-        // Bottom blend: the poster fades fully into the background black over
-        // its lower third, so there is no seam against Continue Playing.
+        // Bottom blend: the poster fades out over its lower third, and into the
+        // song's own colour rather than plain black, so the band Home paints
+        // below starts on exactly this tone instead of meeting a seam.
         Box(
             Modifier
                 .fillMaxWidth()
@@ -173,9 +188,9 @@ fun HomeBannerCarousel(
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.45f to SpartialBlack.copy(alpha = 0.55f),
-                        0.80f to SpartialBlack.copy(alpha = 0.94f),
-                        1f to SpartialBlack,
+                        0.45f to wash.copy(alpha = 0.55f),
+                        0.80f to wash.copy(alpha = 0.94f),
+                        1f to wash,
                     ),
                 ),
         )
@@ -333,7 +348,7 @@ private fun BannerArtwork(track: Track, targetPx: Int) {
 }
 
 @Composable
-private fun rememberReducedMotion(context: android.content.Context): Boolean {
+internal fun rememberReducedMotion(context: android.content.Context): Boolean {
     return remember {
         Settings.Global.getFloat(
             context.contentResolver,
@@ -343,11 +358,15 @@ private fun rememberReducedMotion(context: android.content.Context): Boolean {
     }
 }
 
+/** The hero's height. Home measures its colour band from the same number. */
 @Composable
-private fun bannerHeight(): androidx.compose.ui.unit.Dp =
+internal fun bannerHeight(): androidx.compose.ui.unit.Dp =
     (LocalConfiguration.current.screenHeightDp * 0.60f).dp.coerceIn(420.dp, 560.dp)
 
 private fun LOOP_START(count: Int): Int = (Int.MAX_VALUE / 2) - (Int.MAX_VALUE / 2) % count
 
 private const val AUTO_ADVANCE_MS = 5_000L
 private const val SLIDE_MS = 500
+
+/** How long the hero takes to move from one poster's colour to the next's. */
+const val HERO_WASH_MS = 420

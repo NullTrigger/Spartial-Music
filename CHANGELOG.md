@@ -12,12 +12,18 @@ All notable changes to Spartial Music are documented here. The format follows
 > The equalizer keeps its labels tidy and recovers from a failed audio session.
 > Sign-in takes you straight to avatar selection, and your account name becomes
 > your profile name. A notification now points you to a new APK when one is
-> published.
+> published, and Home takes its colour from the poster in the hero banner.
 >
 > ![Spartial Music update](docs/update-banner.png)
 
 ### ✨ Added
 
+- Home now carries the hero poster's colour: the banner dissolves into the
+  dominant tone of whichever song it is showing, and that colour bleeds down
+  into the page beneath it. When the poster changes - by swipe or by
+  auto-advance - the gradient cross-fades to the new song's tone. It scrolls
+  with the banner, respects the system reduced-motion setting, and is Home
+  alone: no other screen is tinted by it.
 - A notification when a newer APK is published to GitHub Releases. The app checks
   twice a day and once at launch, then opens the matching APK download.
 - Lyrics provider credit: the source that answered is always shown under the

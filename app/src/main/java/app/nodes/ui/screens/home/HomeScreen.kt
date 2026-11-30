@@ -20,11 +20,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.NewReleases
@@ -34,12 +38,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.buildAnnotatedString
@@ -47,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -58,7 +70,10 @@ import app.nodes.core.model.Track
 import app.nodes.core.source.youtubemusic.InnerTubeAccount
 import app.nodes.ui.components.Artwork
 import app.nodes.ui.components.ArtworkCard
+import app.nodes.ui.components.HERO_WASH_MS
 import app.nodes.ui.components.HomeBannerCarousel
+import app.nodes.ui.components.bannerHeight
+import app.nodes.ui.components.rememberReducedMotion
 import app.nodes.ui.screens.onboarding.avatarDrawableFor
 import app.nodes.ui.components.LoadingRows
 import app.nodes.ui.components.BarCollapseBus
@@ -75,6 +90,9 @@ import app.nodes.ui.theme.SpartialBlack
 import app.nodes.ui.theme.SpartialSpacing
 import app.nodes.ui.theme.SpartialType
 import app.nodes.ui.theme.SpartialWhite
+import app.nodes.ui.theme.rememberArtworkTint
+import app.nodes.ui.theme.toBackdrop
+import kotlin.math.roundToInt
 
 /**
  * Home is one vertical scroll:
@@ -125,6 +143,20 @@ fun HomeScreen(
     // was left. See HomeViewModel.refreshOnOpen.
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.refreshOnOpen() }
 
+    // The hero poster's colour, carried into the page below it. Home owns that
+    // colour: the banner reports the slide it is showing, this derives the tone
+    // from its artwork, and the one animated value paints both the banner's
+    // foot and the band under it. No other screen reads it.
+    var heroSlide by remember { mutableStateOf<Track?>(null) }
+    val heroTint = rememberArtworkTint(heroSlide?.artworkUri, heroSlide?.title.orEmpty())
+        .toBackdrop()
+    val reducedMotion = rememberReducedMotion(LocalContext.current)
+    val heroWash by animateColorAsState(
+        targetValue = heroTint,
+        animationSpec = tween<Color>(if (reducedMotion) 0 else HERO_WASH_MS),
+        label = "heroWash",
+    )
+
     Box(
         Modifier
             .fillMaxSize()
@@ -142,6 +174,14 @@ fun HomeScreen(
             }
         }
         BarCollapseOnScroll(listState)
+        // The poster's colour, bled into the page. Declared before the list so
+        // it sits behind it, and hidden until a poster is actually showing.
+        if (heroSlide != null) {
+            HeroBleed(
+                wash = heroWash,
+                listState = listState,
+            )
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -152,6 +192,8 @@ fun HomeScreen(
                     banners = heroBanners,
                     upNextIds = upNextIds,
                     loading = loading,
+                    wash = heroWash,
+                    onActiveTrackChanged = { heroSlide = it },
                     onPlay = { track, queue ->
                         // A carousel slide can only ever be a playable song
                         // now, but a collection card that slipped through must
@@ -516,6 +558,57 @@ private fun profileInitial(account: InnerTubeAccount?): String {
         ?: return "N"
     return source.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "N"
 }
+
+/**
+ * The colour the hero poster dissolves into, bled down into Home and no
+ * further. It is pinned to the banner's foot and scrolls with it, so it reads
+ * as light coming off the poster rather than as a wash pasted over the rails.
+ *
+ * [wash] is the animated tone Home derived from the poster, which the banner
+ * itself fades into at its foot: the two gradients meet on the same colour, so
+ * there is no seam between them.
+ */
+@Composable
+private fun HeroBleed(
+    wash: Color,
+    listState: LazyListState,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val bannerBottom = with(density) { bannerHeight().toPx() }
+    // While the banner leads the list the band rides under its foot; once any
+    // other item leads, it is pushed off for good instead of floating over the
+    // rails the user scrolled onto.
+    val scrolled = remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex == 0) {
+                listState.firstVisibleItemScrollOffset.toFloat()
+            } else {
+                OFF_SCREEN_PX
+            }
+        }
+    }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(HERO_BLEED_HEIGHT)
+            .offset { IntOffset(0, (bannerBottom - scrolled.value).roundToInt()) }
+            .background(
+                Brush.verticalGradient(
+                    0f to wash,
+                    0.34f to wash.copy(alpha = 0.58f),
+                    0.72f to wash.copy(alpha = 0.18f),
+                    1f to Color.Transparent,
+                ),
+            ),
+    )
+}
+
+/** How far the hero's colour reaches down the page. */
+private val HERO_BLEED_HEIGHT = 168.dp
+
+/** A scroll distance that puts the band well past the top of the screen. */
+private const val OFF_SCREEN_PX = 100_000f
 
 /** Up-next suggestions that lead the hero before the provider's picks. */
 internal const val HERO_UP_NEXT_COUNT = 3
