@@ -41,6 +41,7 @@ import app.nodes.ui.components.FloatingTabBar
 import app.nodes.ui.components.MessageBanner
 import app.nodes.ui.components.MiniPlayer
 import app.nodes.ui.components.SpartialNavItems
+import app.nodes.ui.theme.rememberArtworkPalette
 import app.nodes.ui.components.ScrollTopBus
 import dev.chrisbanes.haze.hazeSource
 import app.nodes.ui.screens.collection.CollectionScreen
@@ -105,6 +106,18 @@ fun SpartialApp(startOnboarding: Boolean = false) {
     val showMiniPlayer =
         route != null && route != Routes.PLAYER && route != Routes.REEL && !inOnboarding
     val message = playerState.message
+
+    // The bar's hue is the record's. This is the player's own palette sampler:
+    // it crossfades over EDGE_FADE_MS and holds the previous colours until the
+    // new ones are extracted, so the bar shifts hue as the music changes instead
+    // of flashing neutral between two songs, and a track with no artwork still
+    // gets the seeded fallback rather than grey. With nothing loaded the bar
+    // stays the monochrome glass it always was.
+    val nowPlaying = playerState.current
+    val navPalette = rememberArtworkPalette(
+        trackId = nowPlaying?.id,
+        artworkUri = nowPlaying?.artworkUri,
+    )
 
     LaunchedEffect(message) {
         if (message != null) {
@@ -563,6 +576,8 @@ fun SpartialApp(startOnboarding: Boolean = false) {
                         },
                         hazeState = hazeState,
                         collapsed = collapsed,
+                        // The music's hue, or null while nothing is loaded.
+                        accent = nowPlaying?.let { navPalette.accent },
                         // The collapsed tab circle expands the bar again.
                         onExpand = { BarCollapseBus.set(false) },
                         // The mini capsule lives inside the bar in both

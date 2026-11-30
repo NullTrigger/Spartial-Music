@@ -12,7 +12,8 @@ All notable changes to Spartial Music are documented here. The format follows
 > The equalizer keeps its labels tidy and recovers from a failed audio session.
 > Sign-in takes you straight to avatar selection, and your account name becomes
 > your profile name. A notification now points you to a new APK when one is
-> published, and Home takes its colour from the poster in the hero banner.
+> published, and Home takes its colour from the poster in the hero banner. The
+> floating tab bar now wears the colour of whatever is playing.
 >
 > ![Spartial Music update](docs/update-banner.png)
 
@@ -51,6 +52,14 @@ All notable changes to Spartial Music are documented here. The format follows
 
 ### 🔄 Changed
 
+- The floating tab bar is tinted glass in the literal sense: the selected tab's
+  bubble, glyph and label take the colour of the track that is playing - sampled
+  from its artwork with the player's own palette sampler - and the hue
+  cross-fades when the song changes or the bubble moves. Unselected tabs are
+  white outlines that fill in as the bubble arrives, so the bar is one glyph set
+  at two weights, and the Reel icon moves onto the same grid as the rest. With
+  nothing loaded the bar stays the neutral glass it was; no other surface is
+  tinted by the music.
 - A signed-in account's display name now replaces the default "Listener" profile
   name; a name the user chose is never overwritten. Existing signed-in installs
   adopt the account name the next time the app starts.

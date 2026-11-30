@@ -73,9 +73,13 @@ import dev.chrisbanes.haze.hazeEffect
  *    alone over the content behind it - never a dark scrim, which would read
  *    as a stain on top of the artwork.
  *
- * The fill is uniform by design: **blurred backdrop plus a white overlay, and
- * nothing else.** There is no dark tint layer and no gradient in the fill. The
- * one gradient on the surface is the rim stroke.
+ * The fill is uniform by design: **blurred backdrop plus a white overlay, plus
+ * at most one flat colour tint, and nothing else.** There is no gradient in the
+ * fill. The one gradient on the surface is the rim stroke.
+ *
+ * The optional [tint][liquidGlass] is what lets a surface carry a hue - the
+ * floating bar wears the playing track's colour - while staying a flat layer
+ * over the blur rather than a painted-on gradient.
  */
 object LiquidGlassDefaults {
 
@@ -195,6 +199,12 @@ fun rememberLiquidTouch(): LiquidTouchState = remember { LiquidTouchState() }
  * @param fallbackOverlay the overlay used where no backdrop blur exists, API
  *   below 31. A frost light enough to let artwork through needs more of it
  *   there, since there is nothing blurred behind it to hold the surface.
+ * @param tint a hue the frost carries in addition to the white overlay: the
+ *   floating bar passes the colour of the playing track so the glass reads as
+ *   tinted by the music. Left null, every other surface stays monochrome.
+ * @param tintAlpha how much of that hue the frost carries. It belongs low: the
+ *   tint layers *into* the blur, and a heavy one hides the backdrop and turns
+ *   the glass into a painted block.
  */
 fun Modifier.liquidGlass(
     hazeState: HazeState?,
@@ -210,6 +220,8 @@ fun Modifier.liquidGlass(
     blurRadius: Dp = LiquidGlassDefaults.blurRadius,
     noiseFactor: Float = 0f,
     fallbackOverlay: Float = whiteOverlay,
+    tint: Color? = null,
+    tintAlpha: Float = 0.22f,
 ): Modifier {
     val api31 = Build.VERSION.SDK_INT >= 31
     val api33 = Build.VERSION.SDK_INT >= 33
@@ -231,16 +243,26 @@ fun Modifier.liquidGlass(
                         // a dark one here would sit under it and read as a
                         // maroon or navy stain on top of the artwork.
                         backgroundColor = Color.Transparent,
-                        tints = listOf(HazeTint(Color.White.copy(alpha = whiteOverlay))),
+                        // The white overlay first: it gives the glass its body,
+                        // and the hue lays over it as a flat layer, so the
+                        // backdrop still shows through the colour.
+                        tints = buildList {
+                            add(HazeTint(Color.White.copy(alpha = whiteOverlay)))
+                            if (tint != null) {
+                                add(HazeTint(tint.copy(alpha = tintAlpha)))
+                            }
+                        },
                         blurRadius = blurRadius,
                         noiseFactor = noiseFactor,
-                        fallbackTint = HazeTint(Color.White.copy(alpha = fallbackOverlay)),
+                        fallbackTint = HazeTint(
+                            glassFallbackColor(tint, tintAlpha, fallbackOverlay),
+                        ),
                     ),
                 )
             } else {
-                // Nothing captured to blur: the fill is the white overlay over
-                // the content behind the surface, and nothing else.
-                Modifier.background(Color.White.copy(alpha = fallbackOverlay))
+                // Nothing captured to blur: the fill is the white overlay -
+                // or the hue where one is in play - over the content behind.
+                Modifier.background(glassFallbackColor(tint, tintAlpha, fallbackOverlay))
             },
         )
         .then(
@@ -281,6 +303,22 @@ fun Modifier.liquidGlass(
                 )
             },
         )
+}
+
+/**
+ * The fill where no backdrop blur exists: API below 31, or a haze state that
+ * has captured nothing yet. The white overlay alone gives the surface its body
+ * there; once a tint is in play the tint does it, because a frost light enough
+ * to read as glass over unblurred content is simply invisible over it.
+ */
+private fun glassFallbackColor(
+    tint: Color?,
+    tintAlpha: Float,
+    fallbackOverlay: Float,
+): Color = if (tint == null) {
+    Color.White.copy(alpha = fallbackOverlay)
+} else {
+    tint.copy(alpha = (fallbackOverlay + tintAlpha).coerceAtMost(0.92f))
 }
 
 /**

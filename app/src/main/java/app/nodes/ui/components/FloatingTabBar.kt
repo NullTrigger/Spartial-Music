@@ -54,6 +54,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -80,18 +81,55 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nodes.R
 import app.nodes.ui.theme.SpartialWhite
-import app.nodes.ui.theme.navAccent
+import app.nodes.ui.theme.darkened
 import dev.chrisbanes.haze.HazeState
 import kotlin.math.abs
 
 /**
- * One destination of the floating bar: a Phosphor fill-weight drawable (MIT).
+ * One destination of the floating bar: a Phosphor glyph pair (MIT) at two
+ * weights - [icon] filled for the selected tab, [iconOutline] at regular weight
+ * for the rest. Both are drawn from the same library at the same version, so
+ * the two weights are one design and the whole set shares the 256 grid.
  */
 data class BottomNavItem(
     val route: String,
     @StringRes val labelRes: Int,
     @DrawableRes val icon: Int,
+    @DrawableRes val iconOutline: Int,
 )
+
+/* ------------------------------------------------------------------ colour */
+
+/**
+ * The bar's frost is deeper than the shared default: it sits over pages whose
+ * backdrop below the fold is near-black, and a light blur of near-black is
+ * indistinguishable from an opaque slab.
+ */
+private val BarBlurRadius = 16.dp
+
+/**
+ * How much of the playing track's hue the pill carries. A whisper: the bar has
+ * to stay readable over any artwork, and its own shape is the thing on show.
+ */
+private const val PillTintAlpha = 0.12f
+
+/**
+ * How much the bubble carries. It *is* the selection, so it takes more colour
+ * than the pill it rides in - the tinted frost the reference asks for, still
+ * translucent enough that the blurred backdrop reads through it.
+ */
+private const val BubbleTintAlpha = 0.30f
+
+/**
+ * The hue the frost carries, as distinct from the hue the glyph carries.
+ *
+ * The palette's accent is deliberately light - it has to stay readable drawn on
+ * the glass - and a light colour at 30% over a dark backdrop washes to a grey
+ * block instead of colouring it. The same hue darkened does the opposite: it
+ * deepens the capsule and lets the pale glyph sit on top of it, which is the
+ * contrast the reference gets from its solid pill.
+ */
+private fun Color.glassHue(): Color = darkened(0.58f)
 
 /* ---------------------------------------------------------------- geometry */
 
@@ -145,10 +183,15 @@ private val BarHorizontalPadding = 16.dp
  * bottom edge sits 8dp above it. Both states bottom out on the same baseline,
  * `safeAreaBottom + 12dp`.
  *
- * **Expanded**: the glass pill (Home, Trending, Sessions, Library) with the
+ * **Expanded**: the glass pill (Home, Reel, Sessions, Library) with the
  * Search circle beside it. **Collapsed**: one row - the current tab's circle,
  * the mini player, Search - or, with nothing loaded, two equal circles centred
  * as a group.
+ *
+ * **Colour.** [accent] is the hue of whatever is playing. The tab the bubble
+ * rests on takes it - glyph, label and the bubble's frost - and every other tab
+ * stays a white outline. Null (nothing loaded) leaves the bar monochrome, which
+ * is the look it had before the music was allowed to colour it.
  *
  * **The bubble** rides in the pill as its own unclipped layer. It is the single
  * source of truth for the selection: its centre decides which tab glows, how
@@ -165,6 +208,7 @@ fun FloatingTabBar(
     collapsed: Boolean = false,
     miniPlayer: (@Composable () -> Unit)? = null,
     onExpand: () -> Unit = {},
+    accent: Color? = null,
     modifier: Modifier = Modifier,
 ) {
     // Order comes from the caller; the last item is the circular search.
@@ -192,6 +236,7 @@ fun FloatingTabBar(
             hazeState = hazeState,
             miniPlayer = miniPlayer,
             reduceMotion = reduceMotion,
+            accent = accent,
             modifier = modifier,
         )
         return
@@ -229,6 +274,7 @@ fun FloatingTabBar(
             hazeState = hazeState,
             miniPlayer = miniPlayer,
             reduceMotion = reduceMotion,
+            accent = accent,
         )
     }
 }
@@ -246,6 +292,7 @@ private fun BarContent(
     hazeState: HazeState?,
     miniPlayer: (@Composable () -> Unit)?,
     reduceMotion: Boolean,
+    accent: Color?,
     modifier: Modifier = Modifier,
 ) {
     if (!collapsed) {
@@ -285,6 +332,7 @@ private fun BarContent(
                         onSelect = onSelect,
                         hazeState = hazeState,
                         reduceMotion = reduceMotion,
+                        accent = accent,
                     )
                 }
                 SearchCircle(
@@ -293,6 +341,7 @@ private fun BarContent(
                     onSelect = onSelect,
                     hazeState = hazeState,
                     size = PillHeight,
+                    accent = accent,
                 )
             }
         }
@@ -305,6 +354,7 @@ private fun BarContent(
             hazeState = hazeState,
             searchItem = searchItem,
             miniPlayer = miniPlayer,
+            accent = accent,
         )
     }
 }
@@ -327,6 +377,7 @@ private fun CollapsedRow(
     hazeState: HazeState?,
     searchItem: BottomNavItem,
     miniPlayer: (@Composable () -> Unit)?,
+    accent: Color?,
 ) {
     val hasSong = miniPlayer != null
     val settle = spring<Dp>(
@@ -354,14 +405,23 @@ private fun CollapsedRow(
         Box(
             modifier = Modifier
                 .size(BubbleRestHeight)
-                .liquidGlass(hazeState, CircleShape)
+                .liquidGlass(
+                    hazeState = hazeState,
+                    shape = CircleShape,
+                    blurRadius = BarBlurRadius,
+                    tint = accent?.glassHue(),
+                    tintAlpha = BubbleTintAlpha,
+                )
                 .clickable(role = Role.Button, onClick = onExpand),
             contentAlignment = Alignment.Center,
         ) {
+            // The circle stands for the current tab, so it wears the current
+            // tab's colour: the playing track's hue, or white with nothing
+            // loaded. It no longer holds a fixed blue of its own.
             Icon(
                 painter = painterResource(current.icon),
                 contentDescription = stringResource(R.string.nav_expand),
-                tint = navAccent,
+                tint = accent ?: SpartialWhite,
                 modifier = Modifier.size(26.dp),
             )
         }
@@ -380,6 +440,7 @@ private fun CollapsedRow(
             onSelect = onSelect,
             hazeState = hazeState,
             size = BubbleRestHeight,
+            accent = accent,
         )
     }
 }
@@ -391,6 +452,7 @@ private fun SearchCircle(
     onSelect: (String) -> Unit,
     hazeState: HazeState?,
     size: Dp,
+    accent: Color?,
 ) {
     val touch = rememberLiquidTouch()
     val haptics = LocalHapticFeedback.current
@@ -398,7 +460,17 @@ private fun SearchCircle(
         modifier = Modifier
             .liquidGlassTouch(touch)
             .size(size)
-            .liquidGlass(hazeState, CircleShape, touch)
+            .liquidGlass(
+                hazeState = hazeState,
+                shape = CircleShape,
+                touchState = touch,
+                blurRadius = BarBlurRadius,
+                // Search sits outside the pill, so it carries the hue only
+                // while it is the selection: one coloured thing per selection,
+                // in either state of the bar.
+                tint = if (selected) accent?.glassHue() else null,
+                tintAlpha = BubbleTintAlpha,
+            )
             .liquidGlassPress(touch, haptics)
             .clickable(role = Role.Tab, onClick = { onSelect(item.route) })
             .testTag("tab-${item.route}")
@@ -406,9 +478,9 @@ private fun SearchCircle(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(item.icon),
+            painter = painterResource(if (selected) item.icon else item.iconOutline),
             contentDescription = stringResource(item.labelRes),
-            tint = SpartialWhite,
+            tint = if (selected) accent ?: SpartialWhite else SpartialWhite,
             modifier = Modifier.size(26.dp),
         )
     }
@@ -429,6 +501,7 @@ private fun TabPill(
     onSelect: (String) -> Unit,
     hazeState: HazeState?,
     reduceMotion: Boolean,
+    accent: Color?,
 ) {
     val haptics = LocalHapticFeedback.current
     // -1 when the current route is not a pill tab at all (the Search circle,
@@ -563,6 +636,12 @@ private fun TabPill(
                     // the rim and the fringe on both surfaces doubles them
                     // where they overlap, which reads as a glitch.
                     chroma = false,
+                    blurRadius = BarBlurRadius,
+                    // The pill wears the hue faintly. Over a near-black page a
+                    // blur alone is a black slab, so this is what makes the bar
+                    // read as tinted glass rather than as a dark rounded rect.
+                    tint = accent?.glassHue(),
+                    tintAlpha = PillTintAlpha,
                 ),
         )
 
@@ -597,6 +676,12 @@ private fun TabPill(
                         // two gradients on top of each other band badly.
                         borderBrush = SolidColor(Color.White.copy(alpha = 0.30f)),
                         borderWidth = 1.dp,
+                        // The bubble is the selection, so it carries the hue
+                        // most strongly: a tinted frost, still translucent
+                        // enough that the blurred backdrop reads through the
+                        // colour rather than being replaced by it.
+                        tint = accent?.glassHue(),
+                        tintAlpha = BubbleTintAlpha,
                     )
                     .testTag("bubble"),
             )
@@ -611,6 +696,7 @@ private fun TabPill(
                     proximity = proximityOf(shownCentre, centreOf(index), itemWidthPx),
                     pressed = pressed,
                     onSelect = onSelect,
+                    accent = accent,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -723,12 +809,14 @@ private fun Tab(
     proximity: Float,
     pressed: Boolean,
     onSelect: (String) -> Unit,
+    accent: Color?,
     modifier: Modifier = Modifier,
 ) {
-    // White selection under the clear lens, matching the reference. The fade
-    // follows proximity instead of jumping between accent-coloured tabs.
+    // The tab the bubble rests on takes the playing track's colour and fills
+    // in; the others stay white outlines. The fade follows proximity rather
+    // than the route, so the hue travels with the bubble during a drag.
     val inactive = SpartialWhite.copy(alpha = 0.62f)
-    val tint = lerp(inactive, SpartialWhite, proximity)
+    val tint = lerp(inactive, accent ?: SpartialWhite, proximity)
     // Magnification only while the bubble is held: at rest every icon is the
     // same size.
     val scale = 1f + TabPressScale * proximity * (if (pressed) 1f else 0f)
@@ -753,12 +841,27 @@ private fun Tab(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            painter = painterResource(item.icon),
-            contentDescription = stringResource(item.labelRes),
-            tint = tint,
+        // Two weights of one glyph, crossfaded on proximity: the tab fills in
+        // as the lens arrives and drops back to an outline as it leaves. Only
+        // the filled one carries the label, so the tab keeps exactly one
+        // accessible name at any point in the drag.
+        Box(
             modifier = Modifier.size(26.dp),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(item.iconOutline),
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(26.dp).alpha(1f - proximity),
+            )
+            Icon(
+                painter = painterResource(item.icon),
+                contentDescription = stringResource(item.labelRes),
+                tint = tint,
+                modifier = Modifier.size(26.dp).alpha(proximity),
+            )
+        }
         Spacer(Modifier.height(2.dp))
         Text(
             text = stringResource(item.labelRes),
@@ -774,13 +877,39 @@ private fun Tab(
 
 /**
  * The bar's destinations, in display order: the four primary tabs in the pill,
- * Search last (it renders as the separate circle). Glyphs are Phosphor
- * fill-weight drawables.
+ * Search last (it renders as the separate circle). Glyphs are Phosphor drawables
+ * at two weights - fill for the selected tab, regular for the rest - all from
+ * the same release, so the set is one design on one grid.
  */
 val SpartialNavItems = listOf(
-    BottomNavItem("home", R.string.nav_home, R.drawable.ic_nav_home),
-    BottomNavItem("reel", R.string.nav_reel, R.drawable.ic_nav_reel),
-    BottomNavItem("sessions", R.string.nav_sessions, R.drawable.ic_nav_sessions),
-    BottomNavItem("library", R.string.nav_library, R.drawable.ic_nav_library),
-    BottomNavItem("search", R.string.nav_search, R.drawable.ic_nav_search),
+    BottomNavItem(
+        "home",
+        R.string.nav_home,
+        R.drawable.ic_nav_home,
+        R.drawable.ic_nav_home_outline,
+    ),
+    BottomNavItem(
+        "reel",
+        R.string.nav_reel,
+        R.drawable.ic_nav_reel,
+        R.drawable.ic_nav_reel_outline,
+    ),
+    BottomNavItem(
+        "sessions",
+        R.string.nav_sessions,
+        R.drawable.ic_nav_sessions,
+        R.drawable.ic_nav_sessions_outline,
+    ),
+    BottomNavItem(
+        "library",
+        R.string.nav_library,
+        R.drawable.ic_nav_library,
+        R.drawable.ic_nav_library_outline,
+    ),
+    BottomNavItem(
+        "search",
+        R.string.nav_search,
+        R.drawable.ic_nav_search,
+        R.drawable.ic_nav_search_outline,
+    ),
 )
