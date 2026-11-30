@@ -2,7 +2,7 @@
   <img src="branding/hero-banner.jpg" alt="Spartial Music — Discover Your Rhythm, More than a normal Music app, Listen Together in Sessions, Download Spartial available on GitHub" width="100%">
 </p>
 
-# Spartial Music
+# 🌌 Spartial Music
 
 <p align="center">
   <img src="branding/spartial-logo.png" width="132" alt="Spartial Music — white waveform mark on black">
@@ -10,7 +10,9 @@
 
 <p align="center">
   <strong>A quiet home for your music.</strong><br>
-  An open-source Android player with a near-black, glass-first interface.
+  An open-source Android player with a near-black, glass-first interface:
+  your files on the device, YouTube Music when you want it, and Last.fm,
+  Spotify and Discord when you ask for them.
 </p>
 
 <p align="center">
@@ -24,19 +26,37 @@
   Release dates, updates and beta builds, straight from the maintainers.
 </p>
 
-**Like the app? [Star the repository](https://github.com/NullTrigger/Spartial-Music/stargazers) to support the project.**
+**Like the app? ⭐ [Star the repository](https://github.com/NullTrigger/Spartial-Music/stargazers) to support the project.**
 
 <p align="center">
-  <img alt="GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-8f9ba8">
-  <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-8f9ba8">
-  <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-8f9ba8">
+  <a href="https://github.com/NullTrigger/Spartial-Music/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/NullTrigger/Spartial-Music?style=for-the-badge&logo=github&color=3DA9FF&labelColor=07080A&logoColor=white"></a>
+  <a href="https://github.com/NullTrigger/Spartial-Music/releases"><img alt="GitHub downloads" src="https://img.shields.io/github/downloads/NullTrigger/Spartial-Music/total?style=for-the-badge&logo=android&color=2E6F5B&labelColor=07080A&logoColor=white"></a>
+  <a href="https://github.com/NullTrigger/Spartial-Music/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/NullTrigger/Spartial-Music?style=for-the-badge&logo=github&color=E2B83E&labelColor=07080A&logoColor=white"></a>
+  <a href="https://t.me/spartialmusic"><img alt="Telegram" src="https://img.shields.io/badge/Telegram-community-3DA9FF?style=for-the-badge&logo=telegram&logoColor=white&labelColor=07080A"></a>
 </p>
 
-[![GitHub stars](https://img.shields.io/github/stars/NullTrigger/Spartial-Music?style=flat&logo=github&color=8f9ba8&labelColor=0b0c0e)](https://github.com/NullTrigger/Spartial-Music/stargazers) [![Downloads](https://img.shields.io/github/downloads/NullTrigger/Spartial-Music/total?style=flat&logo=android&color=8f9ba8&labelColor=0b0c0e)](https://github.com/NullTrigger/Spartial-Music/releases) [![Latest release](https://img.shields.io/github/v/release/NullTrigger/Spartial-Music?style=flat&color=8f9ba8&labelColor=0b0c0e)](https://github.com/NullTrigger/Spartial-Music/releases/latest)
+<p align="center">
+  <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-2E6F5B?style=flat-square&logo=android&logoColor=white&labelColor=07080A">
+  <img alt="Kotlin 2.2.10" src="https://img.shields.io/badge/Kotlin-2.2.10-B73A2D?style=flat-square&logo=kotlin&logoColor=white&labelColor=07080A">
+  <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-3B2D6E?style=flat-square&logo=jetpackcompose&logoColor=white&labelColor=07080A">
+  <img alt="Media3 1.11.1" src="https://img.shields.io/badge/Media3-1.11.1-173C52?style=flat-square&labelColor=07080A">
+  <img alt="Room 2.8.5" src="https://img.shields.io/badge/Room-2.8.5-36506B?style=flat-square&labelColor=07080A">
+  <img alt="GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-A35439?style=flat-square&labelColor=07080A&color=A35439">
+</p>
+
+<p align="center">
+  <img alt="Local library" src="https://img.shields.io/badge/source-Local%20files-2E6F5B?style=flat-square&labelColor=07080A&color=2E6F5B">
+  <img alt="YouTube Music, unofficial" src="https://img.shields.io/badge/source-YouTube%20Music-FF0000?style=flat-square&logo=youtube&logoColor=white&labelColor=07080A">
+  <img alt="Last.fm" src="https://img.shields.io/badge/scrobble-Last.fm-D51007?style=flat-square&logo=lastdotfm&logoColor=white&labelColor=07080A">
+  <img alt="Spotify" src="https://img.shields.io/badge/linked-Spotify-1DB954?style=flat-square&logo=spotify&logoColor=white&labelColor=07080A">
+  <img alt="Discord" src="https://img.shields.io/badge/presence-Discord-5865F2?style=flat-square&logo=discord&logoColor=white&labelColor=07080A">
+</p>
 
 ---
 
-## Legal & Non-Affiliation Disclaimer
+<a id="legal-disclaimer"></a>
+
+## ⚖️ Legal & Non-Affiliation Disclaimer
 
 Spartial Music is free, open-source software licensed under GPL-3.0-or-later,
 provided for personal and educational use. This project-purpose statement does
@@ -71,7 +91,7 @@ Do not post private personal information in public issues. See also
 
 ---
 
-## What it is
+## 🎶 What it is
 
 Spartial Music is a dark-only Android music player built with Kotlin, Jetpack
 Compose Material 3, Media3, Room and Hilt. It keeps your likes, playlists,
@@ -81,14 +101,14 @@ trending, playlist and playback contract, then is registered with
 `SourceRegistry`; the player stays independent of which provider supplied a
 track.
 
-- **Local library** — reads audio already on your device through MediaStore.
+- 📀 **Local library** — reads audio already on your device through MediaStore.
   Nothing is copied or uploaded.
-- **Mode 2 — YouTube Music** — the default source, built on the unofficial
+- ⚠️ **Mode 2 — YouTube Music** — the default source, built on the unofficial
   InnerTube client. It is **unofficial and optional**: the app is a complete
   player for your local library without it and never requires a Google account.
   It is outside the YouTube API Services Terms and can break whenever YouTube
   changes its private endpoints. Read the warning in [YOUTUBE.md](YOUTUBE.md).
-- **Mode 1 — Official YouTube** — the YouTube Data API v3 provider and official
+- ▶️ **Mode 1 — Official YouTube** — the YouTube Data API v3 provider and official
   embedded player remain registered and selectable. No downloads or background
   audio for these tracks. See [YOUTUBE.md](YOUTUBE.md).
 
@@ -104,6 +124,7 @@ data to the third-party relay only after you accept its one-time notice, and
 Android backup and user-exported library backups are also described in
 [PRIVACY.md](PRIVACY.md).
 
+> [!WARNING]
 > **YouTube policy:** Mode 1 does not download or cache media. Mode 2 permits
 > only user-initiated offline downloads in app-private storage; it never exports
 > raw audio, skips ads, re-encodes media, or bundles a PoToken or attestation
@@ -111,29 +132,66 @@ Android backup and user-exported library backups are also described in
 > the YouTube API Services Terms. Spartial Music is not affiliated with YouTube,
 > Google or any streaming service.
 
-## What's new
+## 🔗 Integrations
+
+Every integration is opt-in, lives in `core/integrations/` behind its own
+credentials, and answers *nothing* when it is broken or unconfigured - playback
+and the library never depend on one.
+
+| Service | What it does | What it needs | Where you see it |
+| --- | --- | --- | --- |
+| 🎧 **Last.fm** | Scrobbles listens, updates now-playing, sends loves | `LASTFM_API_KEY` + `LASTFM_API_SECRET`, and your password once | Settings → Integrations · your Last.fm profile |
+| 🟢 **Spotify** | Links your account, shows your Spotify playlists and Spotify's own recommendations, and can use animated Canvas covers | `SPOTIFY_CLIENT_ID` with the redirect `spartial://oauth/spotify` | Library → *From Spotify*, Home → *Made for you on Spotify*, Now Playing |
+| 💬 **Discord** | Rich presence while you listen: track, artist, elapsed time, optional buttons | `DISCORD_APP_ID` with the redirect `spartial://oauth/discord` | Your Discord profile |
+
+> [!IMPORTANT]
+> Spotify hands out metadata, never audio, to other apps. A Spotify track is
+> played by matching it to YouTube Music on title, artist and duration; tracks
+> that do not match cleanly are left out of the queue rather than substituted.
+> Animated Canvas covers are the one unofficial path in this app - they use the
+> listener's own Spotify web session, opt-in, and can stop working without
+> notice. The decision and its limits are recorded in [SPOTIFY.md](SPOTIFY.md).
+
+## 🌠 What's new
+
+<p align="center">
+  <a href="https://github.com/NullTrigger/Spartial-Music/releases/latest">
+    <img src="docs/update-banner.png" width="100%" alt="Spartial Music update banner: YouTube Music playlists in Add to playlist, pinning, the equalizer and the update notification">
+  </a>
+</p>
 
 Everything listed here is in the code today:
 
-- **Device equalizer** — presets, bass boost, virtualizer, system EQ fallback.
-- **Add to playlist** from any track surface, with undo and drag reorder.
-- **Listen Together** — shared sessions over a room code. Opt-in, on the
+- 🔗 **Integrations** — a new Settings → Integrations screen with **Last.fm**
+  scrobbling, **Spotify** (login, playlists, recommendations, and opt-in animated
+  Canvas covers) and **Discord** rich presence. Each one is off until you switch
+  it on, and a broken integration answers "nothing" — it never touches playback.
+  See [SPOTIFY.md](SPOTIFY.md) and [PRIVACY.md](PRIVACY.md).
+- 🫧 **The navigation bar wears the record** — real liquid glass (backdrop blur, a
+  refraction lens on the bubble, a chromatic rim) tinted by the colour of
+  whatever is playing. The selected tab fills in and takes the hue, and the whole
+  bar cross-fades when the song changes. With nothing loaded it is neutral glass.
+- 🎨 **Home takes its colour from the hero poster** — the banner dissolves into
+  the dominant tone of the song it is showing, and that colour bleeds down into
+  the page. It cross-fades on swipe and respects reduced motion.
+- 📼 **YouTube Music playlists** now appear in *Add to playlist*, and they can be
+  pinned from the playlist screen.
+- 🎚️ **Device equalizer** — presets, bass boost, virtualizer, system EQ fallback,
+  and band labels that stop wrapping mid-drag.
+- 🔔 **Update notification** — the app checks GitHub Releases twice a day and
+  once at launch, then points you at the new APK for your flavour.
+- 💬 **Word-synced lyrics** — word timing where a source provides it
+  (BetterLyrics TTML, LyricsPlus syllables), line-synced everywhere else, and the
+  source is always credited underneath.
+- ♾️ **Listen Together** — shared sessions over a room code. Opt-in, on the
   built-in third-party relay, with a one-time notice about what is sent.
-- **Word-synced lyrics** — word timing where a source provides it (BetterLyrics
-  TTML, LyricsPlus syllables), line-synced everywhere else, and the source is
-  always credited under the lyrics.
-- **Persistent queue** — restored paused after a restart, including position
-  and shuffle state.
-- **Shuffle and autoplay improvements** — Reshuffle keeps "Play next" next;
-  "Autoplay similar songs" extends the queue with related tracks.
-- **Library backup and restore** — export and import one versioned JSON file;
-  no credentials in the file.
-- **Crash reports** — written locally and never uploaded.
-- **Lyric source grouping** — sources that reach commercial services' private
-  endpoints are off by default under "Additional lyric sources (third-party,
-  unlicensed)".
+- 🗂️ **Persistent queue** — restored paused after a restart, including position
+  and shuffle state; Reshuffle keeps "Play next" next, and "Autoplay similar
+  songs" extends the queue.
+- 🧰 **Library backup and restore** — one versioned JSON file, no credentials in
+  it. Crash reports are written locally and never uploaded.
 
-## Screenshots
+## 📸 Screenshots
 
 <p align="center">
   <img src="docs/screenshots/overview.jpeg" width="100%" alt="Spartial Music across its screens: onboarding, avatar, Home, Reel, Sessions, Search, Library, the player, queue and lyrics">
@@ -168,42 +226,57 @@ Everything listed here is in the code today:
 
 <p align="center"><sub>Captured from a real device build. The player shows YouTube Music playback through the embedded official card, as required by <a href="YOUTUBE.md">YOUTUBE.md</a>.</sub></p>
 
-## The interface
+## 🧭 The interface
 
-The redesign is built around five floating tabs and one persistent mini player:
+Five floating tabs and one persistent mini player:
 
 | Tab | What it does |
 | --- | --- |
-| **Home** | Full-bleed hero, recently played, continue playing and provider shelves |
-| **Trending** | Charts with position numbers, likes and per-source results |
-| **Suggestions** | A feed shaped by the current source and your local listening history |
-| **Library** | Playlists and pins, liked songs, recents, artists, local search and an all-songs shortcut |
-| **Search** | Genre tiles, recent and suggested searches, grouped song/album/artist results with filters |
+| 🏠 **Home** | Full-bleed hero that bleeds its colour into the page, recently played, continue playing and provider shelves |
+| 🎞️ **Reel** | An endless vertical feed that *is* the queue - swipe to change track, like, add, share, save |
+| 👥 **Sessions** | Listen Together rooms over a room code, guest mode included |
+| 📚 **Library** | Playlists and pins, liked songs, recents, artists, Spotify playlists, local search and an all-songs shortcut |
+| 🔍 **Search** | Genre tiles, recent and suggested searches, grouped song/album/artist results with filters |
 
 Other screens: **Now Playing** (controls, synced lyrics and queue modes),
 **Playlist**, **Album**, **Artist**, **Songs**, **Stats**, **Settings**,
-**Onboarding**, **Diagnostics** and **Sessions** (Listen Together, with a
-one-time third-party-server privacy notice).
+**Onboarding**, **Diagnostics**, **Trending** and **Suggestions**.
 
 Every screen has loading, empty and error states; the app uses 44 dp minimum
 touch targets, content descriptions, dynamic type and responsive layouts. The
 mini player sits above the tab bar everywhere except the full player. The tab bar
 only appears on the five tab roots.
 
-## Design system
+## 🎨 Design system
 
 - Near-black `#07080A` stage, layered glass surfaces, hairline borders.
-- White accent (`#F1F2F4`) with artwork-derived tints on Now Playing, Playlist,
+- White accent (`#F6F6F7`) with artwork-derived tints on Now Playing, Playlist,
   Album and Artist screens.
+- 🫧 **The nav bar is tinted by the music.** On API 33+ the bubble carries an AGSL
+  refraction lens and a chromatic rim; the pill and the bubble take a flat tint of
+  the playing track's palette, and the selected glyph fills in and adopts the hue.
+  Below API 31 the surface falls back to an overlay, never to a dark scrim.
+- The player and the Home hero read their colour from the artwork with a local
+  palette sampler (`ui/theme/ArtworkPalette.kt`) - no network, no third-party SDK.
 - Rounded 20–30 dp cards, generous gutters, one shared spacing/radius/motion token
   set in `ui/theme/Tokens.kt`.
-- Dark only. Glass is a gradient film plus border, not `Modifier.blur`, so it
-  stays readable on API 26.
+- Dark only. The frost is Haze backdrop blur plus `RenderEffect` on API 31+
+  (and the AGSL lens on 33+); API 26–30 gets the same tinted overlay instead, so
+  a surface stays readable everywhere rather than relying on a blur the platform
+  cannot do.
 - Placeholder artwork is generated procedurally; the demo catalogue is fictional.
 
-## Features
+## 🧩 Features
 
 - [x] Five-tab floating navigation and a persistent mini player
+- [x] 🫧 Liquid-glass tab bar tinted by the playing track, with a refraction lens
+  on the bubble and filled/outline glyphs that swap as the selection arrives
+- [x] 🎧 **Last.fm scrobbling** - signed requests, position-based counting so a
+  pause is not a listen, now-playing and loves, all opt-in
+- [x] 🟢 **Spotify** - account link in your browser, your playlists in Library,
+  Spotify's own recommendations on Home, and opt-in animated Canvas covers
+- [x] 💬 **Discord rich presence** - gateway presence with a template line, up to
+  two buttons and a chosen status
 - [x] **Spartial Reel**: an endless vertical feed that *is* the play queue —
   swipe to change tracks, like, add to playlist, share, save
 - [x] **Follow artists**, local-first, with a Following tab in the Reel
@@ -237,7 +310,7 @@ only appears on the five tab roots.
 - [x] Crash reports written locally, never uploaded
 - [x] Optional Cast support in the `gms` flavour
 
-## Architecture
+## 🏗️ Architecture
 
 ```
 app/src/main/java/app/nodes
@@ -249,6 +322,8 @@ app/src/main/java/app/nodes
 │   │   ├── local     MediaStore
 │   │   ├── youtube   Data API v3 + optional OAuth
 │   │   └── youtubemusic  InnerTube client (default source)
+│   ├── integrations  Last.fm, Spotify (API + Canvas), Discord, settings + secrets
+│   ├── cover         Animated cover providers and the resolver
 │   └── util
 ├── playback          PlaybackService (Media3), PlaybackController, PlayerUiState
 ├── ui
@@ -279,7 +354,7 @@ streams or local files) or `PlaybackHandle.EmbeddedVideo(videoId)` (official
 YouTube). The player routes accordingly: ExoPlayer for streams, the official
 embedded player for YouTube.
 
-## Installation
+## 📥 Installation
 
 Download the FOSS APK from [GitHub Releases](https://github.com/NullTrigger/Spartial-Music/releases).
 Android may ask you to allow installation from your browser or file manager;
@@ -289,7 +364,7 @@ this build's flavor (`gms` or `foss`). Installation remains a user-confirmed
 Android action. GitHub release files are not distributed through Google Play
 and do not update through Play Store.
 
-## Build
+## 🔨 Build
 
 Spartial Music preserves the `app.nodes` package and has two store flavours:
 `gms` (Google Play services, including Cast) and `foss` (without Google Play
@@ -312,15 +387,26 @@ cp local.properties.example local.properties   # add your SDK path + keys
 
 Windows: `.\gradlew.bat`. More detail in [BUILDING.md](BUILDING.md).
 
-### Keys
+### 🔑 Keys
 
 Nothing secret is committed. `app/build.gradle.kts` reads, in order,
 `local.properties` then environment variables:
 
 | Key | Needed for |
 | --- | --- |
-| `YOUTUBE_API_KEY` | Official YouTube search, Home and Trending |
-| `YOUTUBE_OAUTH_CLIENT_ID` | Optional Google Sign-In |
+| 🎧 `LASTFM_API_KEY` · `LASTFM_API_SECRET` | Last.fm scrobbling and loves |
+| 🟢 `SPOTIFY_CLIENT_ID` | Spotify login, playlists, recommendations and Canvas |
+| 💬 `DISCORD_APP_ID` | Discord rich presence |
+| ▶️ `YOUTUBE_API_KEY` | Official YouTube search, Home and Trending |
+| ▶️ `YOUTUBE_OAUTH_CLIENT_ID` | Optional Google Sign-In |
+
+> [!TIP]
+> Without any of them the app is complete: the integrations screen says "Not
+> configured in this build" instead of failing, and every other feature works.
+> The Last.fm shared secret has to ship inside the APK to sign requests (the same
+> constraint any Last.fm client has); Spotify and Discord need only a public
+> client ID. Register the redirect URIs `spartial://oauth/spotify` and
+> `spartial://oauth/discord` with each provider.
 
 Without keys the app still runs: Home shows the placeholder catalogue, the local
 source works if you grant audio permission, and Settings explains what is
@@ -329,7 +415,7 @@ the official YouTube Data API v3 provider with the embedded player; Mode 2 is
 unofficial, outside the YouTube API Services Terms, and may break. Both modes
 and their caveats are documented in [YOUTUBE.md](YOUTUBE.md).
 
-## Privacy
+## 🔐 Privacy
 
 No Spartial Music account, analytics, advertising, ad-ID collection, or
 automatic crash upload. Library and settings data are local by default, with
@@ -342,7 +428,7 @@ and to a Listen Together relay only after you opt in. The unofficial YouTube
 Music cookie is encrypted on-device and excluded from backup; the GMS build's
 OAuth token is held in memory. Full detail: [PRIVACY.md](PRIVACY.md).
 
-## Safety and legal
+## 🛡️ Safety and legal
 
 | What Spartial Music does | What it will never do |
 | --- | --- |
@@ -356,10 +442,11 @@ OAuth token is held in memory. Full detail: [PRIVACY.md](PRIVACY.md).
 The never-do list mirrors [YOUTUBE.md](YOUTUBE.md); reversing any of it is a
 maintainer decision recorded there.
 
-## Distribution
+## 🚚 Distribution
 
-The full build — including the unofficial YouTube Music source — is intended
-for **GitHub Releases** and **IzzyOnDroid**.
+> [!NOTE]
+> The full build — including the unofficial YouTube Music source — is intended
+> for **GitHub Releases** and **IzzyOnDroid**.
 
 Planned: a separate Google Play build without the unofficial YouTube source.
 Nothing has been published to Google Play at this time.
@@ -367,7 +454,7 @@ Nothing has been published to Google Play at this time.
 The download badge counts GitHub release downloads only; installs from
 IzzyOnDroid or other channels are not included.
 
-## Credits and prior art
+## 🙏 Credits and prior art
 
 Spartial Music is written for this project. Its InnerTube client and some
 product ideas were informed by these GPL-3.0 projects; where behaviour is
@@ -375,7 +462,8 @@ modelled on another project, code comments say so. They deserve the credit:
 
 | Project | Licence | What we learned |
 | --- | --- | --- |
-| [Glossy](https://github.com/izybro110-gif/Glossy) | GPL-3.0 | InnerTube request shape, WebView sign-in study (not copied, not used), the infinite queue's `next`-based continuation, the lyrics source race, and the "Auto-sync with account" design |
+| [Glossy](https://github.com/JAY01-CYBER/Glossy) | GPL-3.0 | InnerTube request shape, WebView sign-in study (not copied, not used), the infinite queue's `next`-based continuation, the lyrics source race, the "Auto-sync with account" design, and the shape of the Last.fm / Discord integration screens |
+| [BitChord](https://github.com/kushagrasinghx/BitChord) | GPL-3.0 | The Spotify Canvas mechanics: harvesting the token the web player mints for itself instead of forging one, the client-token mint, and the Pathfinder / `canvaz-cache` lookup with its protobuf field numbers |
 | [Metrolist](https://github.com/MetrolistGroup/Metrolist) | GPL-3.0 | InnerTube protocol and Listen Together reference |
 | InnerTune / OuterTune | GPL-3.0 | InnerTube protocol reference |
 | [ArchiveTune](https://github.com/rukamori/ArchiveTune) | GPL-3.0 | Upstream project acknowledged by the maintainer; no direct code reuse is claimed here |
@@ -396,7 +484,7 @@ The full dependency list, versions and licences are in
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). App code is GPL-3.0-or-later;
 see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
-### Copyright and takedown concerns
+### ©️ Copyright and takedown concerns
 
 No third-party album art, artist names, lyrics, audio, or logos are bundled.
 Cover art is provided by the relevant service or generated locally, and
@@ -406,14 +494,27 @@ For non-sensitive project questions, use the repository's GitHub issues; do not
 post private personal information publicly. Security vulnerabilities should be
 reported as described in [SECURITY.md](SECURITY.md).
 
-## Contributing
+## 🤝 Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Security reports:
 [SECURITY.md](SECURITY.md). Data handling: [PRIVACY.md](PRIVACY.md).
 
-## Licence
+## 📜 Licence
 
 GPL-3.0-or-later. You are free to use, study, share and modify the app; forks
 must stay open under the same licence and keep the copyright notices. See the
-[full licence](LICENSE) and [legal and non-affiliation disclaimer](#legal--non-affiliation-disclaimer).
+[full licence](LICENSE) and [legal and non-affiliation disclaimer](#legal-disclaimer).
+
+---
+
+<p align="center">
+  <a href="https://github.com/NullTrigger/Spartial-Music/releases/latest"><img alt="Download the APK" src="https://img.shields.io/badge/⬇-Download%20the%20APK-3DA9FF?style=for-the-badge&labelColor=07080A&color=3DA9FF"></a>
+  <a href="https://t.me/spartialmusic"><img alt="Telegram" src="https://img.shields.io/badge/💬-Telegram-3DA9FF?style=for-the-badge&logo=telegram&logoColor=white&labelColor=07080A"></a>
+  <a href="https://github.com/NullTrigger/Spartial-Music/issues"><img alt="Issues" src="https://img.shields.io/badge/🐞-Report%20a%20bug-2E6F5B?style=for-the-badge&logo=github&logoColor=white&labelColor=07080A"></a>
+  <a href="https://github.com/NullTrigger/Spartial-Music/stargazers"><img alt="Star" src="https://img.shields.io/badge/⭐-Star%20the%20repo-E2B83E?style=for-the-badge&labelColor=07080A&color=E2B83E"></a>
+</p>
+
+<p align="center"><sub>Made with Kotlin, Compose and a near-black palette. The badge
+colours above are the app's own: <code>#07080A</code>, <code>#3DA9FF</code> and the
+search-genre tiles from <code>ui/theme/Color.kt</code>.</sub></p>
