@@ -5,6 +5,7 @@
 
 package app.nodes.ui.components
 
+import android.app.Application
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotSelected
@@ -28,9 +29,19 @@ import org.robolectric.annotation.Config
  * JVM render tests for the shared chrome. They run on Robolectric so the
  * floating bar, mini player and song row keep composing (and stay reachable by
  * accessibility services) without an emulator.
+ *
+ * The plain [Application] is deliberate. The real one starts
+ * [app.nodes.core.integrations.NowPlayingBridge], which needs
+ * [app.nodes.playback.PlaybackController], whose constructor binds a Media3
+ * `MediaController` to the app's own session service. Robolectric answers that
+ * bind with a null component name, and Media3 dereferences it inside
+ * `MediaControllerImplBase$SessionServiceConnection.onServiceConnected` - an
+ * NPE on the main looper, which the Compose test rule pumps to idle. None of
+ * these three components needs a media session, so none is given one: the
+ * subject under test is the chrome, not the app graph.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = Application::class)
 class ComponentsRenderTest {
 
     @get:Rule
