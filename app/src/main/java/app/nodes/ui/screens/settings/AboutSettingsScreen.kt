@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Star
@@ -62,6 +63,7 @@ fun AboutSettingsScreen(
 ) {
     val context = LocalContext.current
     val telegramUrl = stringResource(R.string.about_telegram_url)
+    val discordUrl = stringResource(R.string.about_discord_url)
     val scope = rememberCoroutineScope()
     val releaseChecker = remember {
         EntryPointAccessors.fromApplication(
@@ -108,6 +110,15 @@ fun AboutSettingsScreen(
                     subtitle = stringResource(R.string.about_telegram_hint),
                     icon = Icons.Rounded.Send,
                     onClick = { openUrl(context, telegramUrl) },
+                )
+                SettingsDivider()
+                // A chat glyph rather than the service's mark - the app ships no
+                // third-party logos, and the link is the point of the row.
+                SettingsValueRow(
+                    title = stringResource(R.string.about_discord),
+                    subtitle = stringResource(R.string.about_discord_hint),
+                    icon = Icons.Rounded.Forum,
+                    onClick = { openUrl(context, discordUrl) },
                 )
                 SettingsDivider()
                 SettingsValueRow(

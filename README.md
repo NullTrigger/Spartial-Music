@@ -23,7 +23,9 @@
 
 <p align="center">
   <a href="https://t.me/spartialmusic"><strong>Join the Telegram community →</strong></a><br>
-  Release dates, updates and beta builds, straight from the maintainers.
+  Release dates, updates and beta builds, straight from the maintainers.<br><br>
+  <a href="https://discord.gg/YcmeNZJh"><strong>Or talk it through on Discord →</strong></a><br>
+  Feature requests, beta builds and the rest of the listening crowd.
 </p>
 
 **Like the app? ⭐ [Star the repository](https://github.com/NullTrigger/Spartial-Music/stargazers) to support the project.**
@@ -33,6 +35,7 @@
   <a href="https://github.com/NullTrigger/Spartial-Music/releases"><img alt="GitHub downloads" src="https://img.shields.io/github/downloads/NullTrigger/Spartial-Music/total?style=for-the-badge&logo=android&color=2E6F5B&labelColor=07080A&logoColor=white"></a>
   <a href="https://github.com/NullTrigger/Spartial-Music/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/NullTrigger/Spartial-Music?style=for-the-badge&logo=github&color=E2B83E&labelColor=07080A&logoColor=white"></a>
   <a href="https://t.me/spartialmusic"><img alt="Telegram" src="https://img.shields.io/badge/Telegram-community-3DA9FF?style=for-the-badge&logo=telegram&logoColor=white&labelColor=07080A"></a>
+  <a href="https://discord.gg/YcmeNZJh"><img alt="Discord server" src="https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=07080A"></a>
 </p>
 
 <p align="center">
@@ -500,6 +503,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Security reports:
 [SECURITY.md](SECURITY.md). Data handling: [PRIVACY.md](PRIVACY.md).
 
+Design questions, half-formed ideas and beta testing all happen on
+**[Discord](https://discord.gg/YcmeNZJh)** before they become issues, and
+release chatter lands on **[Telegram](https://t.me/spartialmusic)**. Both are
+linked from the app too — Settings → About, and the sign-in screen if a provider
+login leaves you stuck.
+
 ## 📜 Licence
 
 GPL-3.0-or-later. You are free to use, study, share and modify the app; forks
@@ -511,6 +520,7 @@ must stay open under the same licence and keep the copyright notices. See the
 <p align="center">
   <a href="https://github.com/NullTrigger/Spartial-Music/releases/latest"><img alt="Download the APK" src="https://img.shields.io/badge/⬇-Download%20the%20APK-3DA9FF?style=for-the-badge&labelColor=07080A&color=3DA9FF"></a>
   <a href="https://t.me/spartialmusic"><img alt="Telegram" src="https://img.shields.io/badge/💬-Telegram-3DA9FF?style=for-the-badge&logo=telegram&logoColor=white&labelColor=07080A"></a>
+  <a href="https://discord.gg/YcmeNZJh"><img alt="Discord" src="https://img.shields.io/badge/🗨-Discord%20server-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=07080A"></a>
   <a href="https://github.com/NullTrigger/Spartial-Music/issues"><img alt="Issues" src="https://img.shields.io/badge/🐞-Report%20a%20bug-2E6F5B?style=for-the-badge&logo=github&logoColor=white&labelColor=07080A"></a>
   <a href="https://github.com/NullTrigger/Spartial-Music/stargazers"><img alt="Star" src="https://img.shields.io/badge/⭐-Star%20the%20repo-E2B83E?style=for-the-badge&labelColor=07080A&color=E2B83E"></a>
 </p>

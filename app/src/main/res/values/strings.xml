@@ -47,6 +47,9 @@
     <string name="onb_community_title">Join the community</string>
     <string name="onb_community_desc">Updates, help and feedback on Telegram</string>
     <string name="onb_community_action">Join</string>
+    <string name="onb_discord_title">Sit in on the listening</string>
+    <string name="onb_discord_desc">Feature requests, beta builds and general noise on Discord</string>
+    <string name="onb_discord_action">Join</string>
     <string name="onb_github_title">Star us on GitHub</string>
     <string name="onb_github_desc">Free and open source. A star helps others find it</string>
     <string name="onb_github_action">Star</string>
@@ -62,6 +65,7 @@
     <!-- Community links. -->
     <string name="community_github_url" translatable="false">https://github.com/NullTrigger/Spartial-Music</string>
     <string name="community_telegram_url" translatable="false">https://t.me/spartialmusic</string>
+    <string name="community_discord_url" translatable="false">https://discord.gg/YcmeNZJh</string>
 
     <!-- Navigation -->
     <string name="nav_home">Home</string>
@@ -255,6 +259,7 @@
     <string name="login_title">Google sign-in</string>
     <string name="login_done">Done</string>
     <string name="login_explainer">Sign in to Google to load your own YouTube Music shelves, playlists and liked songs. The session is saved encrypted on this device and used only for YouTube Music requests.</string>
+    <string name="login_discord">Get help on Discord</string>
     <string name="playlist_load_failed">Could not load this album or playlist.</string>
     <string name="playlist_kicker">Playlist</string>
 
@@ -365,6 +370,9 @@
     <string name="about_telegram">Telegram channel</string>
     <string name="about_telegram_hint">Updates and discussion</string>
     <string name="about_telegram_url">https://t.me/spartialmusic</string>
+    <string name="about_discord">Discord server</string>
+    <string name="about_discord_hint">Talk to other listeners, ask for features</string>
+    <string name="about_discord_url" translatable="false">https://discord.gg/YcmeNZJh</string>
     <string name="about_github">GitHub repository</string>
     <string name="about_github_hint">Source code, issues and releases</string>
     <string name="about_star">Star the repo</string>

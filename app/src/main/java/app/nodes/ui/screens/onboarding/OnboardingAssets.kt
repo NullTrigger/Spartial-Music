@@ -64,6 +64,7 @@ object OnboardingColors {
     val GlowGreen = Color(0xFF6E9A6B)
     val Check = Color(0xFF4CC38A)
     val TelegramBlue = Color(0xFF2AABEE)
+    val DiscordBlurple = Color(0xFF5865F2)
     val GithubInk = Color(0xFF1D2026)
     val StarGold = Color(0xFFF5C451)
     val CardBlueStart = Color(0xFF0B66B3)

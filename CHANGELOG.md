@@ -19,6 +19,12 @@ All notable changes to Spartial Music are documented here. The format follows
 
 ### ✨ Added
 
+- The **Discord community server** (`https://discord.gg/YcmeNZJh`) is reachable
+  from the app: a row in Settings → About → Community, a card on the onboarding
+  "all set" screen beside Telegram and GitHub, and a chat button on the sign-in
+  screen for anyone a provider's own login page leaves stuck. Links open in your
+  browser with `ACTION_VIEW`; no SDK, no account, no presence leak.
+
 - Settings → Integrations: Last.fm scrobbling with Last.fm's own half-track or
   four-minute rule, Spotify sign-in through the browser, and a Discord "listening
   to" presence. Every credential is stored in Android's encrypted preferences and

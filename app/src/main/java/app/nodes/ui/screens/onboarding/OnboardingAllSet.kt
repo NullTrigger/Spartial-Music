@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
@@ -65,6 +66,7 @@ fun OnboardingAllSetScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val telegramUrl = stringResource(R.string.community_telegram_url)
+    val discordUrl = stringResource(R.string.community_discord_url)
     val githubUrl = stringResource(R.string.community_github_url)
     val savedLabel = stringResource(R.string.onb_allset_badge)
 
@@ -155,6 +157,21 @@ fun OnboardingAllSetScreen(
                 description = stringResource(R.string.onb_community_desc),
                 action = stringResource(R.string.onb_community_action),
                 onClick = { openCommunity(context, telegramUrl) },
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            // A chat icon, not the service's mark: the app ships no third-party
+            // logos, and the link is what matters here.
+            OnboardingSupportCard(
+                icon = Icons.Rounded.Forum,
+                iconBackground = OnboardingColors.DiscordBlurple,
+                iconTint = Color.White,
+                iconBorder = null,
+                title = stringResource(R.string.onb_discord_title),
+                description = stringResource(R.string.onb_discord_desc),
+                action = stringResource(R.string.onb_discord_action),
+                onClick = { openCommunity(context, discordUrl) },
             )
 
             Spacer(Modifier.height(16.dp))

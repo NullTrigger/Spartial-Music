@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -44,6 +49,7 @@ import app.nodes.core.source.youtubemusic.InnerTubeClient
 import app.nodes.ui.components.MessageBanner
 import app.nodes.ui.components.PageHeader
 import app.nodes.ui.screens.onboarding.OnboardingRules
+import app.nodes.ui.screens.onboarding.openCommunity
 import app.nodes.ui.theme.SpartialBlack
 import app.nodes.ui.theme.SpartialGrey
 import app.nodes.ui.theme.SpartialAccent
@@ -125,6 +131,8 @@ fun MusicLoginScreen(
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val discordUrl = stringResource(R.string.community_discord_url)
 
     var visitorData by remember { mutableStateOf<String?>(null) }
     var dataSyncId by remember { mutableStateOf<String?>(null) }
@@ -156,6 +164,15 @@ fun MusicLoginScreen(
             title = stringResource(R.string.login_title),
             back = onBack,
             actions = {
+                // A way out for anyone the provider's own page leaves stuck:
+                // Google's login is opaque, and the maintainers answer there.
+                IconButton(onClick = { openCommunity(context, discordUrl) }) {
+                    Icon(
+                        imageVector = Icons.Rounded.Forum,
+                        contentDescription = stringResource(R.string.login_discord),
+                        tint = SpartialGrey,
+                    )
+                }
                 TextButton(onClick = ::submit) {
                     Text(
                         text = stringResource(R.string.login_done),
