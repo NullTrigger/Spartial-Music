@@ -43,13 +43,21 @@ Full list with licences: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 ## Trademarks and content
 
 Spartial Music is not affiliated with, funded by, authorized by, endorsed by, or
-in any way associated with YouTube, Google LLC, Metrolist Group LLC, or any of
-their affiliates or subsidiaries. All trademarks, service marks, trade names,
+in any way associated with YouTube, Google LLC, Metrolist Group LLC, Spotify AB,
+Last.fm Limited, Discord Inc., or any of their affiliates or subsidiaries. All trademarks, service marks, trade names,
 product names, and intellectual property rights referenced in this project
 belong to their respective owners.
 
 - "YouTube" is a trademark of Google LLC. Spartial Music uses YouTube's official
   APIs and player; use does not imply endorsement or affiliation.
+- "Spotify", "Canvas" and the Spotify logo are trademarks of Spotify AB. The
+  optional integration reads the account's own playlists and, if the listener
+  asks, plays a Canvas video through the listener's own web session; it is not
+  endorsed by Spotify and may stop working at any time. See SPOTIFY.md.
+- "Last.fm" is a trademark of Last.fm Limited. Scrobbling uses Last.fm's public
+  API under the listener's own account.
+- "Discord" is a trademark of Discord Inc. Presence is sent from the device to
+  Discord's gateway under the listener's own login.
 - No album art, artist names or audio from third parties is bundled in this
   repository. Placeholder artwork is generated procedurally, and the sample
   catalogue in `DemoCatalog.kt` is fictional.

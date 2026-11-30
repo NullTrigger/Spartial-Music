@@ -23,3 +23,27 @@ YOUTUBE_API_KEY=
 # Create an Android OAuth client ID with your package name (app.nodes) and the
 # SHA-1 fingerprint of your signing key.
 YOUTUBE_OAUTH_CLIENT_ID=
+
+# ---------------------------------------------------------------------------
+# Last.fm (optional). Create an API account at
+# https://www.last.fm/api/account/create and use the key and shared secret.
+# Both are compiled into the APK because a client-side signature has no other
+# option; the secret is not a user credential and grants no access on its own.
+# ---------------------------------------------------------------------------
+LASTFM_API_KEY=
+LASTFM_API_SECRET=
+
+# Spotify (optional). Create an app at https://developer.spotify.com/dashboard
+# and add this exact redirect URI:
+#     spartial://oauth/spotify
+# The client id is public; there is no client secret (PKCE is used).
+# See SPOTIFY.md.
+# ---------------------------------------------------------------------------
+SPOTIFY_CLIENT_ID=
+
+# Discord (optional). Create an application at
+# https://discord.com/developers/applications and add this exact redirect URI:
+#     spartial://oauth/discord
+# The client id is public; presence is sent from the device, not a server.
+# ---------------------------------------------------------------------------
+DISCORD_APP_ID=

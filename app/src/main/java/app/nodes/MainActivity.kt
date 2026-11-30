@@ -33,6 +33,7 @@ import app.nodes.core.data.AppSettings
 import app.nodes.core.crash.CrashReport
 import app.nodes.core.crash.CrashStore
 import app.nodes.core.data.SettingsRepository
+import app.nodes.core.integrations.IntegrationRedirects
 import app.nodes.core.source.youtubemusic.InnerTubeAuth
 import app.nodes.core.update.UpdateNotifier
 import app.nodes.ui.navigation.SpartialApp
@@ -58,6 +59,9 @@ class MainActivity : FragmentActivity() {
     @Inject
     lateinit var updateNotifier: UpdateNotifier
 
+    @Inject
+    lateinit var integrationRedirects: IntegrationRedirects
+
     @Volatile
     private var settingsLoaded = false
 
@@ -67,12 +71,25 @@ class MainActivity : FragmentActivity() {
      */
     private var existingInstall = false
 
+    /** The browser has come back with an OAuth code while the screen was up. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntegrationRedirect(intent)
+    }
+
+    private fun handleIntegrationRedirect(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme == IntegrationRedirects.SCHEME) integrationRedirects.deliver(data)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         splashScreen.setKeepOnScreenCondition { !settingsLoaded }
         super.onCreate(savedInstanceState)
         existingInstall = hasExistingLibraryData(this)
         enableEdgeToEdge()
+        handleIntegrationRedirect(intent)
 
         setContent {
             // The previous run died: ask before Home appears. The report itself

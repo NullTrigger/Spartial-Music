@@ -8,6 +8,7 @@ package app.nodes.ui.screens.settings
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Info
@@ -52,6 +53,7 @@ fun SettingsScreen(
     onOpenData: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenProfile: () -> Unit,
+    onOpenIntegrations: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.appSettings.collectAsStateWithLifecycle()
@@ -133,6 +135,13 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.eq_enable_summary),
                     icon = Icons.Rounded.GraphicEq,
                     onClick = onOpenEqualizer,
+                )
+                SettingsDivider()
+                SettingsValueRow(
+                    title = stringResource(R.string.settings_integrations),
+                    subtitle = stringResource(R.string.settings_integrations_hint),
+                    icon = Icons.Rounded.Extension,
+                    onClick = onOpenIntegrations,
                 )
             }
         }

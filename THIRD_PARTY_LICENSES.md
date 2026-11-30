@@ -92,12 +92,19 @@ projects in this space, credited here:
 | --- | --- | --- |
 | [Metrolist](https://github.com/MetrolistGroup/Metrolist) | GPL-3.0 | InnerTube protocol reference; Listen Together room protocol and wire field numbers |
 | InnerTune / OuterTune | GPL-3.0 | InnerTube protocol reference |
-| [Glossy](https://github.com/izybro110-gif/Glossy) | GPL-3.0 | InnerTube protocol reference, WebView sign-in study, the Listen Together wire protocol (`metroserver-worker/src/protocol.js`), and the lyrics provider set: the TTML handling in `core/lyrics/providers/Ttml.kt` and the KuGou/Paxsenix/LyricsPlus/BetterLyrics endpoints are written to match its `betterlyrics/`, `kugou/` and `paxsenix/` modules, which derive from ViMusic and BetterLyrics upstream. Also the queue's autoplay continuation from the `next` response, the tiered lyrics race in `core/data/LyricsRepository.kt`, and the "Auto-sync with account" design followed by `core/sync/YouTubeSync.kt`: the incremental like push, the liked-songs pull, `playlist/create` + `browse/edit_playlist` copying, and the `videostatsPlaybackUrl` ping that writes listening history |
+| [Glossy](https://github.com/JAY01-CYBER/Glossy) | GPL-3.0 | InnerTube protocol reference, WebView sign-in study, the Listen Together wire protocol (`metroserver-worker/src/protocol.js`), and the lyrics provider set: the TTML handling in `core/lyrics/providers/Ttml.kt` and the KuGou/Paxsenix/LyricsPlus/BetterLyrics endpoints are written to match its `betterlyrics/`, `kugou/` and `paxsenix/` modules, which derive from ViMusic and BetterLyrics upstream. Also the queue's autoplay continuation from the `next` response, the tiered lyrics race in `core/data/LyricsRepository.kt`, and the "Auto-sync with account" design followed by `core/sync/YouTubeSync.kt`: the incremental like push, the liked-songs pull, `playlist/create` + `browse/edit_playlist` copying, and the `videostatsPlaybackUrl` ping that writes listening history |
 | [ViMusic](https://github.com/vfsfitvnm/ViMusic) | GPL-3.0 | Upstream of the KuGou lyrics search the KuGou provider follows |
 | [BetterLyrics](https://github.com/boiduthewise/betterlyrics) | GPL-3.0 | Upstream of the TTML parsing the `Ttml` object follows |
 | [Manrope](https://github.com/googlefonts/manrope) | SIL OFL 1.1 | The app typeface (`res/font/manrope.ttf` variable font); licence at `docs/fonts/MANROPE-OFL.txt` |
 | [Haze](https://github.com/chrisbanes/haze) | Apache-2.0 | The real backdrop blur behind the floating bar and mini player on API 31+ |
 | [Phosphor Icons](https://github.com/phosphor-icons/core) | MIT | The navigation bar's glyphs at fill and regular weight, converted to vector drawables in `res/drawable/ic_nav_*.xml` |
+| [BitChord](https://github.com/kushagrasinghx/BitChord) | GPL-3.0 | Spotify Canvas research: the web-player token harvest, the client-token request shape and the `canvaz-cache` lookup in `core/integrations/spotify/SpotifyCanvas.kt` are written to match its `data/canvas/` modules |
+
+Spartial Music talks to three more services through their own documented HTTP
+APIs, none of which are redistributed: the Last.fm scrobbling API
+(`ws.audioscrobbler.com`), the Spotify Web API and accounts service, and
+Discord's OAuth and gateway. Their terms still apply to your use of them; see
+[SPOTIFY.md](SPOTIFY.md) and [PRIVACY.md](PRIVACY.md).
 
 No source file from those projects is copied verbatim into Spartial Music. The
 Listen Together codec in `core/session/ProtobufWire.kt` and

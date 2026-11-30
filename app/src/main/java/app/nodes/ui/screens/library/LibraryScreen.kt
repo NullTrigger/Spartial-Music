@@ -211,6 +211,10 @@ fun LibraryScreen(
                             }
                         }
 
+                        item(key = "spotify-rail") {
+                            SpotifyLibraryRail()
+                        }
+
                         item(key = "playlists-head") {
                             SectionHeader(title = stringResource(R.string.library_playlists_section))
                         }

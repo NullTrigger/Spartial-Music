@@ -69,6 +69,7 @@ import app.nodes.ui.screens.settings.AboutSettingsScreen
 import app.nodes.ui.screens.settings.AppearanceSettingsScreen
 import app.nodes.ui.screens.settings.ContentSettingsScreen
 import app.nodes.ui.screens.settings.DataSettingsScreen
+import app.nodes.ui.screens.settings.IntegrationsSettingsScreen
 import app.nodes.ui.screens.settings.LyricsSettingsScreen
 import app.nodes.ui.screens.settings.PlaybackSettingsScreen
 import app.nodes.ui.screens.settings.SettingsScreen
@@ -438,6 +439,7 @@ fun SpartialApp(startOnboarding: Boolean = false) {
                     onOpenData = { navController.navigate(Routes.SETTINGS_DATA) },
                     onOpenAbout = { navController.navigate(Routes.SETTINGS_ABOUT) },
                     onOpenProfile = { navController.navigate(Routes.SETTINGS_PROFILE) },
+                    onOpenIntegrations = { navController.navigate(Routes.SETTINGS_INTEGRATIONS) },
                 )
             }
 
@@ -472,6 +474,10 @@ fun SpartialApp(startOnboarding: Boolean = false) {
 
             composable(Routes.SETTINGS_ABOUT) {
                 AboutSettingsScreen(onBack = { navController.popBackStack() })
+            }
+
+            composable(Routes.SETTINGS_INTEGRATIONS) {
+                IntegrationsSettingsScreen(onBack = { navController.popBackStack() })
             }
 
             composable(Routes.DIAGNOSTICS) {

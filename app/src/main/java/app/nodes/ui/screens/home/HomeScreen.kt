@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nodes.R
 import app.nodes.core.model.HomeSection
+import app.nodes.ui.screens.library.SpotifyHomeRail
 import app.nodes.core.model.Track
 import app.nodes.core.source.youtubemusic.InnerTubeAccount
 import app.nodes.ui.components.Artwork
@@ -328,6 +329,10 @@ fun HomeScreen(
                         modifier = Modifier.padding(top = 26.dp),
                     )
                 }
+            }
+
+            item(key = "spotify-home") {
+                SpotifyHomeRail()
             }
 
             items(items = state.feed.sections, key = { it.id }) { section ->

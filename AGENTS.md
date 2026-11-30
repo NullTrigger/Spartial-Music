@@ -55,3 +55,25 @@ plugin behind one contract, so the player never knows where a track came from.
    the named account as a contributor, so a well-meant credit silently adds a
    phantom name to the repository's contributor list that can only be removed by
    rewriting history.
+
+7. **Integrations are optional and isolated.** Last.fm, Spotify and Discord live
+   in `core/integrations/` behind their own settings and credentials, and each
+   one can fail without touching playback or the library. A broken integration
+   answers "nothing" - it never throws into the player.
+
+   **The Spotify Canvas exception (maintainer decision, December 2026).**
+   `AnimatedCover.kt` says no provider may use a reverse-engineered private
+   endpoint or another service's cookies. The maintainer has made one explicit
+   exception: the Spotify Canvas provider may use the listener's own Spotify web
+   session (`sp_dc`), with the listener's consent, for the single purpose of
+   fetching a track's Canvas video. The rules that keep that exception narrow:
+
+   - It is opt-in, off until the listener connects Spotify on the Integrations
+     screen, and it is confined to `core/integrations/spotify/SpotifyCanvas.kt`.
+   - The cookie is stored in the same encrypted preferences as every other
+     credential, is never logged, and is deleted when the listener forgets the
+     session.
+   - Nothing else may use that cookie, and no other provider may copy this
+     pattern without another maintainer decision recorded here.
+   - The exception is disclosed in `SPOTIFY.md` and `PRIVACY.md`; if either
+     document changes, this note changes with it.

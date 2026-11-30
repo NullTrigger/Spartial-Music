@@ -6,6 +6,7 @@
 package app.nodes.di
 
 import app.nodes.core.cover.AnimatedCoverProvider
+import app.nodes.core.integrations.spotify.SpotifyCanvasProvider
 import app.nodes.core.cover.UserLoopProvider
 import app.nodes.core.cover.YouTubeMusicCoverProvider
 import dagger.Module
@@ -32,4 +33,12 @@ object CoverModule {
     @IntoSet
     fun youTubeMusicCoverProvider(provider: YouTubeMusicCoverProvider): AnimatedCoverProvider =
         provider
+
+    /**
+     * Canvas needs a Spotify session; without one the provider answers null
+     * immediately, so it costs a string check when the integration is unused.
+     */
+    @Provides
+    @IntoSet
+    fun spotifyCanvasProvider(provider: SpotifyCanvasProvider): AnimatedCoverProvider = provider
 }

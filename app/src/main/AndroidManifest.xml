@@ -49,6 +49,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Spotify and Discord send the OAuth code back here. The scheme is
+                 ours alone; the host/prefix pair keeps the two apart. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="spartial"
+                    android:host="oauth" />
+            </intent-filter>
         </activity>
 
         <!-- Crash report page. A plain ComponentActivity with its own theme, so

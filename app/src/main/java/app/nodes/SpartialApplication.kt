@@ -9,6 +9,7 @@ import android.app.Application
 import app.nodes.core.crash.AppLogger
 import app.nodes.core.crash.CrashReport
 import app.nodes.core.data.SettingsRepository
+import app.nodes.core.integrations.NowPlayingBridge
 import app.nodes.core.sync.YouTubeSync
 import app.nodes.core.update.UpdateCheckScheduler
 import app.nodes.core.update.UpdateNotifier
@@ -36,6 +37,9 @@ class SpartialApplication : Application(), ImageLoaderFactory {
 
     @Inject
     lateinit var updateNotifier: UpdateNotifier
+
+    @Inject
+    lateinit var nowPlayingBridge: Lazy<NowPlayingBridge>
 
     /**
      * App-level scope for work that outlives a screen. The handler is the reason
@@ -70,6 +74,13 @@ class SpartialApplication : Application(), ImageLoaderFactory {
             // the main thread, and lazily: the graph behind it opens the
             // encrypted session store.
             youTubeSync.get().start()
+        }
+
+        appScope.launch {
+            // Feeds the Last.fm scrobbler and the Discord presence from one
+            // player-state stream. Lazily: the graph behind it touches the
+            // encrypted credential store, which is disk work.
+            nowPlayingBridge.get().start(appScope)
         }
 
         appScope.launch {

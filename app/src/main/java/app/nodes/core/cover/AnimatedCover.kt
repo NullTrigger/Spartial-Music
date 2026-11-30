@@ -36,6 +36,7 @@ interface AnimatedCoverProvider {
 }
 
 object CoverProviderIds {
+    const val SPOTIFY_CANVAS = "spotify-canvas"
     const val USER_LOOP = "user-loop"
     const val YOUTUBE_MUSIC = "youtubemusic"
 }

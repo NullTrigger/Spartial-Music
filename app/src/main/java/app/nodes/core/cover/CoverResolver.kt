@@ -23,12 +23,16 @@ import kotlin.jvm.JvmSuppressWildcards
 class CoverResolver @Inject constructor(
     private val providers: Set<@JvmSuppressWildcards AnimatedCoverProvider>,
 ) {
-    /** Order the design fixes: the user's own file first, then YouTube Music. */
+    /**
+     * Order the design fixes: Spotify's own Canvas first (it is the original),
+     * then the file the user picked, then YouTube Music.
+     */
     private val ordered: List<AnimatedCoverProvider> = providers.sortedBy { provider ->
         when (provider.id) {
-            CoverProviderIds.USER_LOOP -> 0
-            CoverProviderIds.YOUTUBE_MUSIC -> 1
-            else -> 2
+            CoverProviderIds.SPOTIFY_CANVAS -> 0
+            CoverProviderIds.USER_LOOP -> 1
+            CoverProviderIds.YOUTUBE_MUSIC -> 2
+            else -> 3
         }
     }
 

@@ -19,6 +19,18 @@ All notable changes to Spartial Music are documented here. The format follows
 
 ### ✨ Added
 
+- Settings → Integrations: Last.fm scrobbling with Last.fm's own half-track or
+  four-minute rule, Spotify sign-in through the browser, and a Discord "listening
+  to" presence. Every credential is stored in Android's encrypted preferences and
+  each integration can be disconnected on its own.
+- Spotify playlists in Library ("From Spotify") and Spotify's algorithmic
+  playlists on Home ("Made for you on Spotify"). Tracks are matched to YouTube
+  Music and played there, because Spotify gives no audio to other apps; a track
+  that does not match is left out rather than substituted.
+- Optional animated covers from Spotify's Canvas, with an in-app Spotify web
+  session the listener connects themselves. Canvas has no public API, so this is
+  documented as unofficial in SPOTIFY.md and PRIVACY.md and can be turned off or
+  forgotten at any time.
 - Home now carries the hero poster's colour: the banner dissolves into the
   dominant tone of whichever song it is showing, and that colour bleeds down
   into the page beneath it. When the poster changes - by swipe or by

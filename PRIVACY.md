@@ -150,6 +150,39 @@ the app's local data. Uninstalling also removes app-specific local data; files
 you explicitly exported to shared storage or a cloud-backed provider are not
 removed by uninstalling.
 
+## Integrations (Last.fm, Spotify, Discord)
+
+All three are off until you connect them, and each can be disconnected on its
+own from Settings → Integrations. Disconnecting deletes the stored credential.
+
+- **Last.fm.** The username and password are sent once to Last.fm's
+  `auth.getMobileSession` endpoint over HTTPS; the password is not stored. The
+  session key that comes back is kept in Android's encrypted preferences, and
+  the app then sends the artist, title, album, duration and play time of tracks
+  you actually listen to. Scrobbling follows Last.fm's own rule (half the track
+  or four minutes, whichever comes first). Toggle it off and the calls stop.
+- **Spotify.** Sign-in happens in your browser on Spotify's own page through
+  the Authorization Code flow with PKCE; the app never sees the password. The
+  access and refresh tokens are stored encrypted. The app reads your playlists,
+  top tracks and recently played tracks, and writes nothing to your account.
+  Spotify gives no audio to other apps, so each track is matched to the same
+  song on YouTube Music with a search that sends the track title and artist to
+  the YouTube endpoints the app already uses. Unmatched tracks keep an "Open in
+  Spotify" link.
+- **Spotify Canvas** (optional, unofficial). Canvas is the looping video
+  Spotify's own player shows. There is no public API for it, so with your
+  consent the app signs into Spotify's web player inside the app, keeps only the
+  `sp_dc` session cookie in encrypted storage, and uses it to ask for that one
+  video. The cookie is never sent anywhere else and can be forgotten from the
+  same screen. See [SPOTIFY.md](SPOTIFY.md).
+- **Discord.** OAuth grants the presence scope only. The app opens a gateway
+  connection from the device and sends the current track, artist, album and play
+  position; it reads no messages, servers or other account data. Turn the
+  presence switch off and nothing is sent.
+
+No integration data passes through a server operated by this project. Every
+request goes from your device to the service you connected.
+
 ## Permissions
 
 The app requests Internet and network-state access for streaming and metadata,
