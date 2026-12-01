@@ -6,13 +6,16 @@
 package app.nodes.ui.screens.settings
 
 import android.annotation.SuppressLint
+import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.graphics.Bitmap
+import android.view.ViewGroup
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.WebSettings
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
@@ -43,8 +47,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.nodes.R
 import app.nodes.ui.theme.SpartialBlack
 import app.nodes.ui.theme.SpartialGrey
@@ -110,18 +112,19 @@ internal fun BrowserLoginDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnClickOutside = false,
-        ),
-    ) {
+    // Drawn in the activity window rather than a Dialog: a WebView in a dialog
+    // window is its own surface and can come up as an unpainted grey rectangle.
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = SpartialBlack,
         ) {
-            Column(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding(),
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -168,7 +171,11 @@ internal fun BrowserLoginDialog(
                     if (webView != null) {
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),
-                            factory = { webView },
+                            factory = {
+                                // A WebView that survived a tab switch may still be
+                                // attached; Compose cannot adopt it twice.
+                                webView.also { (it.parent as? ViewGroup)?.removeView(it) }
+                            },
                         )
                     }
                 }
@@ -220,6 +227,7 @@ private fun buildWebView(
 ): WebView = WebView(context).apply {
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
+    settings.cacheMode = WebSettings.LOAD_NO_CACHE
     settings.userAgentString = CHROME_MOBILE_UA
     webViewClient = object : WebViewClient() {
         private var handedOver = false

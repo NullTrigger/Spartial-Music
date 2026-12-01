@@ -8,11 +8,14 @@ package app.nodes.ui.screens.settings
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.WebSettings
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
@@ -48,8 +52,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.nodes.R
 import app.nodes.ui.theme.SpartialBlack
 import app.nodes.ui.theme.SpartialGrey
@@ -109,18 +111,20 @@ internal fun CanvasSessionDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnClickOutside = false,
-        ),
-    ) {
+    // A WebView inside a Dialog window is a separate surface and some devices
+    // never paint it - the sheet came up as a grey rectangle. Drawn in the
+    // activity's own window, the page renders the way it does in a browser tab.
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = SpartialBlack,
         ) {
-            Column(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding(),
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -222,7 +226,11 @@ internal fun CanvasSessionDialog(
                     ) {
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),
-                            factory = { webView },
+                            factory = {
+                                // A WebView that survived a tab switch may still be
+                                // attached; Compose cannot adopt it twice.
+                                webView.also { (it.parent as? ViewGroup)?.removeView(it) }
+                            },
                         )
                     }
                 }
@@ -281,7 +289,10 @@ private fun TabLabel(
     )
 }
 
-private const val SPOTIFY_LOGIN_URL = "https://accounts.spotify.com/en/login"
+// The reference player loads the same page: the continue parameter is what
+// lands the session on open.spotify.com, where the sp_dc cookie is issued.
+private const val SPOTIFY_LOGIN_URL =
+    "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
 
 /** A WebView is enough: no file access, no window.open, no mixed content. */
 @SuppressLint("SetJavaScriptEnabled")
@@ -294,6 +305,7 @@ private fun createLoginWebView(
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
     settings.databaseEnabled = true
+    settings.cacheMode = WebSettings.LOAD_NO_CACHE
     settings.userAgentString = CHROME_MOBILE_UA
     isVerticalScrollBarEnabled = true
     webViewClient = object : WebViewClient() {

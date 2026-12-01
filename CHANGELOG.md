@@ -106,6 +106,13 @@ All notable changes to Spartial Music are documented here. The format follows
 
 ### 🐛 Fixed
 
+- The Spotify sign-in sheet could come up as a grey rectangle that never painted:
+  its WebView lived in a dialog window, which is a separate surface from the
+  app's own. Both in-app sign-in sheets are now drawn in the activity window,
+  the way a full screen page is, and Spotify's is the URL the reference player
+  loads (`accounts.spotify.com/login?continue=…/open.spotify.com/`) with an
+  uncached load, so the `sp_dc` cookie lands on `spotify.com` and can be read
+  back.
 - The About screen's update check now recognises the signed APK names produced
   by the release workflow, so a published APK is no longer reported as missing.
 - YouTube Music playlists were missing from the "Add to playlist" picker, which

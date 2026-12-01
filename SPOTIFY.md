@@ -46,8 +46,12 @@ How it works, and why it is isolated in
 
 1. On the Integrations screen the listener signs in on Spotify's own web page
    inside the app. Only the `sp_dc` cookie is read, and it is stored encrypted.
-   The page is offered a normal Chrome user agent and third-party cookies,
-   because Spotify's sign-in host answers an embedded WebView differently. If it
+   The page is offered a normal Chrome user agent, third-party cookies and an
+   uncached load, because Spotify's sign-in host answers an embedded WebView
+   differently, and the sheet is drawn in the app's own window rather than a
+   dialog window, which some devices never paint. It loads the same
+   `accounts.spotify.com/login?continue=...open.spotify.com/` URL the reference
+   player uses. If it
    still cannot render - no WebView package, or a captcha that will not load -
    the same dialog takes the `sp_dc` value by hand instead, which is the fallback
    BitChord uses; it never asks the app to sign in on the listener's behalf.

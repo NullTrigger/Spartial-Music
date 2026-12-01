@@ -8,7 +8,9 @@ package app.nodes.ui.screens.settings
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Forum
@@ -75,222 +77,224 @@ fun IntegrationsSettingsScreen(
         if (opened) viewModel.onAuthUrlOpened()
     }
 
-    SettingsScaffold(
-        title = stringResource(R.string.settings_integrations),
-        subtitle = stringResource(R.string.settings_integrations_hint),
-        onBack = onBack,
-    ) {
-        item(key = "lastfm") {
-            SettingsGroup(stringResource(R.string.integrations_group_lastfm)) {
-                when {
-                    state.lastFmConnected -> {
-                        SettingsInfoRow(
-                            title = stringResource(
-                                R.string.integrations_connected_as,
-                                state.settings.lastFmUsername,
-                            ),
-                            icon = Icons.Rounded.GraphicEq,
-                        )
-                        SettingsDivider()
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.integrations_scrobbling),
-                            subtitle = stringResource(R.string.integrations_scrobbling_hint),
-                            checked = state.settings.lastFmScrobbling,
-                            onCheckedChange = viewModel::setScrobbling,
-                        )
-                        SettingsDivider()
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.integrations_now_playing),
-                            subtitle = stringResource(R.string.integrations_now_playing_hint),
-                            checked = state.settings.lastFmNowPlaying,
-                            onCheckedChange = viewModel::setNowPlaying,
-                        )
-                        SettingsDivider()
-                        SettingsValueRow(
-                            title = stringResource(R.string.integrations_disconnect),
-                            onClick = viewModel::logoutLastFm,
-                        )
-                    }
-                    else -> {
-                        SettingsValueRow(
-                            title = stringResource(R.string.integrations_lastfm_connect),
-                            subtitle = stringResource(R.string.integrations_lastfm_web_hint),
-                            icon = Icons.Rounded.GraphicEq,
-                            onClick = viewModel::connectLastFm,
-                        )
-                        SettingsDivider()
-                        SettingsValueRow(
-                            title = stringResource(R.string.integrations_lastfm_password),
-                            onClick = { lastFmDialog = true },
-                        )
+    Box(Modifier.fillMaxSize()) {
+        SettingsScaffold(
+            title = stringResource(R.string.settings_integrations),
+            subtitle = stringResource(R.string.settings_integrations_hint),
+            onBack = onBack,
+        ) {
+            item(key = "lastfm") {
+                SettingsGroup(stringResource(R.string.integrations_group_lastfm)) {
+                    when {
+                        state.lastFmConnected -> {
+                            SettingsInfoRow(
+                                title = stringResource(
+                                    R.string.integrations_connected_as,
+                                    state.settings.lastFmUsername,
+                                ),
+                                icon = Icons.Rounded.GraphicEq,
+                            )
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.integrations_scrobbling),
+                                subtitle = stringResource(R.string.integrations_scrobbling_hint),
+                                checked = state.settings.lastFmScrobbling,
+                                onCheckedChange = viewModel::setScrobbling,
+                            )
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.integrations_now_playing),
+                                subtitle = stringResource(R.string.integrations_now_playing_hint),
+                                checked = state.settings.lastFmNowPlaying,
+                                onCheckedChange = viewModel::setNowPlaying,
+                            )
+                            SettingsDivider()
+                            SettingsValueRow(
+                                title = stringResource(R.string.integrations_disconnect),
+                                onClick = viewModel::logoutLastFm,
+                            )
+                        }
+                        else -> {
+                            SettingsValueRow(
+                                title = stringResource(R.string.integrations_lastfm_connect),
+                                subtitle = stringResource(R.string.integrations_lastfm_web_hint),
+                                icon = Icons.Rounded.GraphicEq,
+                                onClick = viewModel::connectLastFm,
+                            )
+                            SettingsDivider()
+                            SettingsValueRow(
+                                title = stringResource(R.string.integrations_lastfm_password),
+                                onClick = { lastFmDialog = true },
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        item(key = "spotify") {
-            SettingsGroup(stringResource(R.string.integrations_group_spotify)) {
-                when {
-                    state.spotifyConnected -> {
-                        SettingsInfoRow(
-                            title = state.spotifyName?.let {
-                                stringResource(R.string.integrations_connected_as, it)
-                            } ?: stringResource(R.string.integrations_connected),
+            item(key = "spotify") {
+                SettingsGroup(stringResource(R.string.integrations_group_spotify)) {
+                    when {
+                        state.spotifyConnected -> {
+                            SettingsInfoRow(
+                                title = state.spotifyName?.let {
+                                    stringResource(R.string.integrations_connected_as, it)
+                                } ?: stringResource(R.string.integrations_connected),
+                                icon = Icons.Rounded.MusicNote,
+                            )
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.integrations_spotify_library),
+                                checked = state.settings.spotifyPlaylistsInLibrary,
+                                onCheckedChange = viewModel::setSpotifyLibrary,
+                            )
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.integrations_spotify_home),
+                                checked = state.settings.spotifyRecommendationsOnHome,
+                                onCheckedChange = viewModel::setSpotifyHome,
+                            )
+                            SettingsDivider()
+                            SettingsValueRow(
+                                title = stringResource(R.string.integrations_disconnect),
+                                onClick = viewModel::logoutSpotify,
+                            )
+                        }
+                        else -> SettingsValueRow(
+                            title = stringResource(R.string.integrations_spotify_connect),
+                            subtitle = stringResource(R.string.integrations_spotify_hint),
                             icon = Icons.Rounded.MusicNote,
-                        )
-                        SettingsDivider()
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.integrations_spotify_library),
-                            checked = state.settings.spotifyPlaylistsInLibrary,
-                            onCheckedChange = viewModel::setSpotifyLibrary,
-                        )
-                        SettingsDivider()
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.integrations_spotify_home),
-                            checked = state.settings.spotifyRecommendationsOnHome,
-                            onCheckedChange = viewModel::setSpotifyHome,
-                        )
-                        SettingsDivider()
-                        SettingsValueRow(
-                            title = stringResource(R.string.integrations_disconnect),
-                            onClick = viewModel::logoutSpotify,
+                            onClick = viewModel::connectSpotify,
                         )
                     }
-                    else -> SettingsValueRow(
-                        title = stringResource(R.string.integrations_spotify_connect),
-                        subtitle = stringResource(R.string.integrations_spotify_hint),
-                        icon = Icons.Rounded.MusicNote,
-                        onClick = viewModel::connectSpotify,
+                    SettingsDivider()
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.integrations_canvas),
+                        subtitle = stringResource(R.string.integrations_canvas_hint),
+                        icon = Icons.Rounded.Movie,
+                        checked = state.settings.spotifyCanvas,
+                        onCheckedChange = viewModel::setCanvasEnabled,
                     )
-                }
-                SettingsDivider()
-                SettingsSwitchRow(
-                    title = stringResource(R.string.integrations_canvas),
-                    subtitle = stringResource(R.string.integrations_canvas_hint),
-                    icon = Icons.Rounded.Movie,
-                    checked = state.settings.spotifyCanvas,
-                    onCheckedChange = viewModel::setCanvasEnabled,
-                )
-                SettingsDivider()
-                if (state.canvasConnected) {
-                    SettingsInfoRow(title = stringResource(R.string.integrations_canvas_connected))
-                    SettingsValueRow(
-                        title = stringResource(R.string.integrations_canvas_forget),
-                        onClick = viewModel::forgetCanvasCookie,
-                    )
-                } else {
-                    SettingsValueRow(
-                        title = stringResource(R.string.integrations_canvas_connect),
-                        onClick = { canvasDialog = true },
-                    )
-                }
-                SettingsNote(stringResource(R.string.settings_integrations_note))
-            }
-        }
-
-        item(key = "discord") {
-            SettingsGroup(stringResource(R.string.integrations_group_discord)) {
-                when {
-                    state.discordConnected -> {
-                        SettingsInfoRow(
-                            title = stringResource(R.string.integrations_connected),
-                            icon = Icons.Rounded.Forum,
+                    SettingsDivider()
+                    if (state.canvasConnected) {
+                        SettingsInfoRow(title = stringResource(R.string.integrations_canvas_connected))
+                        SettingsValueRow(
+                            title = stringResource(R.string.integrations_canvas_forget),
+                            onClick = viewModel::forgetCanvasCookie,
                         )
-                        SettingsDivider()
-                        SettingsSwitchRow(
-                            title = stringResource(R.string.integrations_discord_presence),
+                    } else {
+                        SettingsValueRow(
+                            title = stringResource(R.string.integrations_canvas_connect),
+                            onClick = { canvasDialog = true },
+                        )
+                    }
+                    SettingsNote(stringResource(R.string.settings_integrations_note))
+                }
+            }
+
+            item(key = "discord") {
+                SettingsGroup(stringResource(R.string.integrations_group_discord)) {
+                    when {
+                        state.discordConnected -> {
+                            SettingsInfoRow(
+                                title = stringResource(R.string.integrations_connected),
+                                icon = Icons.Rounded.Forum,
+                            )
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.integrations_discord_presence),
+                                subtitle = stringResource(R.string.integrations_discord_hint),
+                                checked = state.settings.discordPresence,
+                                onCheckedChange = viewModel::setDiscordPresence,
+                            )
+                            SettingsDivider()
+                            SettingsValueRow(
+                                title = stringResource(R.string.integrations_disconnect),
+                                onClick = viewModel::logoutDiscord,
+                            )
+                        }
+                        else -> SettingsValueRow(
+                            title = stringResource(R.string.integrations_discord_connect),
                             subtitle = stringResource(R.string.integrations_discord_hint),
-                            checked = state.settings.discordPresence,
-                            onCheckedChange = viewModel::setDiscordPresence,
-                        )
-                        SettingsDivider()
-                        SettingsValueRow(
-                            title = stringResource(R.string.integrations_disconnect),
-                            onClick = viewModel::logoutDiscord,
+                            icon = Icons.Rounded.Forum,
+                            onClick = viewModel::connectDiscord,
                         )
                     }
-                    else -> SettingsValueRow(
-                        title = stringResource(R.string.integrations_discord_connect),
-                        subtitle = stringResource(R.string.integrations_discord_hint),
-                        icon = Icons.Rounded.Forum,
-                        onClick = viewModel::connectDiscord,
+                    SettingsNote(stringResource(R.string.integrations_discord_templates_note))
+                }
+            }
+
+            item(key = "credits") {
+                Text(
+                    text = stringResource(R.string.integrations_credits),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SpartialGreyDim,
+                    modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 18.dp),
+                )
+            }
+
+            state.error?.let { message ->
+                item(key = "error") {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SpartialGrey,
+                        modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 12.dp),
                     )
                 }
-                SettingsNote(stringResource(R.string.integrations_discord_templates_note))
             }
         }
 
-        item(key = "credits") {
-            Text(
-                text = stringResource(R.string.integrations_credits),
-                style = MaterialTheme.typography.labelSmall,
-                color = SpartialGreyDim,
-                modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 18.dp),
+        if (lastFmDialog) {
+            LastFmDialog(
+                onDismiss = { lastFmDialog = false },
+                onSubmit = { username, password ->
+                    viewModel.loginLastFm(username, password)
+                    lastFmDialog = false
+                },
             )
         }
 
-        state.error?.let { message ->
-            item(key = "error") {
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SpartialGrey,
-                    modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 12.dp),
-                )
-            }
-        }
-    }
-
-    if (lastFmDialog) {
-        LastFmDialog(
-            onDismiss = { lastFmDialog = false },
-            onSubmit = { username, password ->
-                viewModel.loginLastFm(username, password)
-                lastFmDialog = false
-            },
-        )
-    }
-
-    if (canvasDialog) {
-        CanvasSessionDialog(
-            onDismiss = { canvasDialog = false },
-            onSave = { cookie ->
-                viewModel.saveCanvasCookie(cookie)
-                canvasDialog = false
-            },
-        )
-    }
-
-    val consentUrl = state.authUrl
-    if (consentUrl != null && state.authInsideApp) {
-        val lastFmPage = consentUrl.startsWith("https://www.last.fm")
-        // Last.fm's callback is not a deep link, so its only way out of a page
-        // that will not render is the password row; Discord's redirect still
-        // reaches the app's own intent filter from any browser.
-        val openInBrowser: (() -> Unit)? = if (lastFmPage) {
-            null
-        } else {
-            {
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(consentUrl)))
-                }
-                viewModel.onAuthUrlOpened()
-            }
-        }
-        BrowserLoginDialog(
-            url = consentUrl,
-            redirectPrefixes = AUTH_REDIRECTS,
-            title = stringResource(
-                if (lastFmPage) {
-                    R.string.integrations_lastfm_dialog_title
-                } else {
-                    R.string.integrations_discord_sign_in_title
+        if (canvasDialog) {
+            CanvasSessionDialog(
+                onDismiss = { canvasDialog = false },
+                onSave = { cookie ->
+                    viewModel.saveCanvasCookie(cookie)
+                    canvasDialog = false
                 },
-            ),
-            onOpenInBrowser = openInBrowser,
-            onDismiss = viewModel::cancelAuth,
-            onRedirect = viewModel::onAuthRedirect,
-        )
+            )
+        }
+
+        val consentUrl = state.authUrl
+        if (consentUrl != null && state.authInsideApp) {
+            val lastFmPage = consentUrl.startsWith("https://www.last.fm")
+            // Last.fm's callback is not a deep link, so its only way out of a page
+            // that will not render is the password row; Discord's redirect still
+            // reaches the app's own intent filter from any browser.
+            val openInBrowser: (() -> Unit)? = if (lastFmPage) {
+                null
+            } else {
+                {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(consentUrl)))
+                    }
+                    viewModel.onAuthUrlOpened()
+                }
+            }
+            BrowserLoginDialog(
+                url = consentUrl,
+                redirectPrefixes = AUTH_REDIRECTS,
+                title = stringResource(
+                    if (lastFmPage) {
+                        R.string.integrations_lastfm_dialog_title
+                    } else {
+                        R.string.integrations_discord_sign_in_title
+                    },
+                ),
+                onOpenInBrowser = openInBrowser,
+                onDismiss = viewModel::cancelAuth,
+                onRedirect = viewModel::onAuthRedirect,
+            )
+        }
     }
 }
 
