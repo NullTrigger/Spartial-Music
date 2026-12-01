@@ -5,20 +5,11 @@
 
 package app.nodes.ui.screens.settings
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
-import android.webkit.CookieManager
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -30,27 +21,21 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nodes.R
 import app.nodes.ui.theme.SpartialGrey
 import app.nodes.ui.theme.SpartialGreyDim
-import app.nodes.ui.theme.SpartialSurface
-import app.nodes.ui.theme.SpartialWhite
 
 /**
  * The three integrations, on one page.
@@ -315,85 +300,4 @@ private fun LastFmDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.integrations_cancel)) }
         },
     )
-}
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun CanvasSessionDialog(
-    onDismiss: () -> Unit,
-    onSave: (String?) -> Unit,
-) {
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    DisposableEffect(Unit) {
-        onDispose {
-            runCatching {
-                webView?.stopLoading()
-                webView?.destroy()
-            }
-            webView = null
-        }
-    }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(SpartialSurface)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.integrations_canvas_dialog_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = SpartialWhite,
-            )
-            Text(
-                text = stringResource(R.string.integrations_canvas_dialog_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = SpartialGrey,
-            )
-            AndroidView(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(360.dp),
-                factory = { context ->
-                    WebView(context).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        webViewClient = WebViewClient()
-                        CookieManager.getInstance().setAcceptCookie(true)
-                        loadUrl("https://accounts.spotify.com/en/login")
-                        webView = this
-                    }
-                },
-            )
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.integrations_cancel))
-                }
-                TextButton(onClick = { onSave(readCanvasCookie()) }) {
-                    Text(stringResource(R.string.integrations_canvas_save))
-                }
-            }
-        }
-    }
-}
-
-/** Reads `sp_dc` back out of the WebView's cookie jar, whichever origin set it. */
-private fun readCanvasCookie(): String? {
-    val manager = CookieManager.getInstance()
-    val header = listOf(
-        "https://open.spotify.com",
-        "https://accounts.spotify.com",
-    ).firstNotNullOfOrNull { origin ->
-        manager.getCookie(origin)?.takeIf { it.contains("sp_dc=") }
-    } ?: return null
-    return header.split(";")
-        .map { it.trim() }
-        .firstOrNull { it.startsWith("sp_dc=") }
-        ?.substringAfter("sp_dc=")
-        ?.takeIf { it.isNotBlank() }
 }

@@ -207,7 +207,7 @@ class IntegrationsViewModel @Inject constructor(
      */
     fun saveCanvasCookie(raw: String?) {
         val cookie = raw?.trim().orEmpty()
-        if (cookie.length < 20 || cookie.contains(';') || cookie.contains('=')) {
+        if (cookie.length < 20 || cookie.contains(';') || cookie.any { it.isWhitespace() }) {
             _state.update { it.copy(error = "That did not look like a Spotify session cookie.") }
             return
         }

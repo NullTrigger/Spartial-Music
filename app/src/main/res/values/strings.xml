@@ -698,6 +698,12 @@
     <string name="integrations_canvas_dialog_title">Spotify web session</string>
     <string name="integrations_canvas_dialog_body">Sign in on this page, then tap the button. Only the sp_dc session cookie is kept, encrypted, and only for Canvas lookups.</string>
     <string name="integrations_canvas_save">Use this session</string>
+    <string name="integrations_canvas_login_tab">Sign in</string>
+    <string name="integrations_canvas_paste_tab">Paste a cookie</string>
+    <string name="integrations_canvas_retry">Retry</string>
+    <string name="integrations_canvas_load_failed">The page could not load. Check your connection, or paste the cookie instead.</string>
+    <string name="integrations_canvas_paste_help">On a computer, sign in at open.spotify.com, open the browser developer tools, and copy the sp_dc cookie value here. It is stored encrypted and used only for covers.</string>
+    <string name="integrations_canvas_paste_label">sp_dc value</string>
 
     <string name="integrations_group_discord">Discord</string>
     <string name="integrations_discord_connect">Connect Discord</string>
