@@ -123,7 +123,7 @@ fun IntegrationsSettingsScreen(
                             )
                             SettingsDivider()
                             SettingsValueRow(
-                                title = stringResource(R.string.integrations_lastfm_password),
+                                title = stringResource(R.string.integrations_lastfm_use_password),
                                 onClick = { lastFmDialog = true },
                             )
                         }

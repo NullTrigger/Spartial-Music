@@ -681,7 +681,7 @@
     <string name="integrations_lastfm_dialog_title">Sign in to Last.fm</string>
     <string name="integrations_lastfm_dialog_body">Spartial signs in through Last.fm\'s own mobile-session method and keeps only the session key, encrypted on this device. Your password is never stored.</string>
     <string name="integrations_lastfm_web_hint">Signs in on Last.fm\'s own page and keeps only the session key, encrypted here.</string>
-    <string name="integrations_lastfm_password">Sign in with a password</string>
+    <string name="integrations_lastfm_use_password">Sign in with a password</string>
     <string name="integrations_lastfm_username">Username</string>
     <string name="integrations_lastfm_password">Password</string>
     <string name="integrations_lastfm_sign_in">Sign in</string>

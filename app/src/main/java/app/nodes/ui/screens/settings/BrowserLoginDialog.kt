@@ -6,17 +6,17 @@
 package app.nodes.ui.screens.settings
 
 import android.annotation.SuppressLint
-import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.graphics.Bitmap
-import android.view.ViewGroup
 import android.net.Uri
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
-import android.webkit.WebView
 import android.webkit.WebSettings
+import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
