@@ -155,9 +155,11 @@ removed by uninstalling.
 All three are off until you connect them, and each can be disconnected on its
 own from Settings → Integrations. Disconnecting deletes the stored credential.
 
-- **Last.fm.** The username and password are sent once to Last.fm's
-  `auth.getMobileSession` endpoint over HTTPS; the password is not stored. The
-  session key that comes back is kept in Android's encrypted preferences, and
+- **Last.fm.** Sign-in opens Last.fm's own grant page inside the app: the app
+  asks for a token, the page is served by Last.fm, and only the token that comes
+  back is exchanged. The password route through `auth.getMobileSession` is still
+  offered; the password is sent once over HTTPS and is not stored. Either way,
+  the session key that comes back is kept in Android's encrypted preferences, and
   the app then sends the artist, title, album, duration and play time of tracks
   you actually listen to. Scrobbling follows Last.fm's own rule (half the track
   or four minutes, whichever comes first). Toggle it off and the calls stop.
@@ -175,7 +177,8 @@ own from Settings → Integrations. Disconnecting deletes the stored credential.
   `sp_dc` session cookie in encrypted storage, and uses it to ask for that one
   video. The cookie is never sent anywhere else and can be forgotten from the
   same screen. See [SPOTIFY.md](SPOTIFY.md).
-- **Discord.** OAuth grants the presence scope only. The app opens a gateway
+- **Discord.** OAuth grants the presence scope only, and the consent page opens
+  inside the app unless you hand it to your browser. The app opens a gateway
   connection from the device and sends the current track, artist, album and play
   position; it reads no messages, servers or other account data. Turn the
   presence switch off and nothing is sent.

@@ -34,16 +34,25 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nodes.R
+import app.nodes.core.integrations.IntegrationRedirects
 import app.nodes.ui.theme.SpartialGrey
 import app.nodes.ui.theme.SpartialGreyDim
+
+/** The two families of URL the consent sheet stops at before it loads them. */
+private val AUTH_REDIRECTS = listOf(
+    IntegrationRedirects.SCHEME + "://oauth/",
+    IntegrationRedirects.LASTFM_REDIRECT,
+)
 
 /**
  * The three integrations, on one page.
  *
  * One page rather than four: they share the same shape (connect, a couple of
  * switches, disconnect) and splitting them would mean three more routes for
- * two rows each. The Last.fm password never leaves the dialog, and the Canvas
- * cookie is read from a WebView the listener signs into themselves.
+ * two rows each. Spotify hands its consent page to a browser; Discord and
+ * Last.fm open the same page in [BrowserLoginDialog] and catch the redirect
+ * there, and the Last.fm password flow stays as the fallback. The Canvas cookie
+ * is read from a WebView the listener signs into themselves.
  */
 @Composable
 fun IntegrationsSettingsScreen(
@@ -55,8 +64,11 @@ fun IntegrationsSettingsScreen(
     var lastFmDialog by remember { mutableStateOf(false) }
     var canvasDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.authUrl) {
+    LaunchedEffect(state.authUrl, state.authInsideApp) {
         val url = state.authUrl ?: return@LaunchedEffect
+        // Discord and Last.fm are caught inside the sheet; only Spotify still
+        // goes to the browser, where its consent page is happiest.
+        if (state.authInsideApp) return@LaunchedEffect
         val opened = runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }.isSuccess
@@ -71,11 +83,6 @@ fun IntegrationsSettingsScreen(
         item(key = "lastfm") {
             SettingsGroup(stringResource(R.string.integrations_group_lastfm)) {
                 when {
-                    !state.lastFmConfigured -> SettingsInfoRow(
-                        title = stringResource(R.string.integrations_group_lastfm),
-                        subtitle = stringResource(R.string.integrations_not_configured),
-                        icon = Icons.Rounded.GraphicEq,
-                    )
                     state.lastFmConnected -> {
                         SettingsInfoRow(
                             title = stringResource(
@@ -104,12 +111,19 @@ fun IntegrationsSettingsScreen(
                             onClick = viewModel::logoutLastFm,
                         )
                     }
-                    else -> SettingsValueRow(
-                        title = stringResource(R.string.integrations_lastfm_connect),
-                        subtitle = stringResource(R.string.integrations_scrobbling_hint),
-                        icon = Icons.Rounded.GraphicEq,
-                        onClick = { lastFmDialog = true },
-                    )
+                    else -> {
+                        SettingsValueRow(
+                            title = stringResource(R.string.integrations_lastfm_connect),
+                            subtitle = stringResource(R.string.integrations_lastfm_web_hint),
+                            icon = Icons.Rounded.GraphicEq,
+                            onClick = viewModel::connectLastFm,
+                        )
+                        SettingsDivider()
+                        SettingsValueRow(
+                            title = stringResource(R.string.integrations_lastfm_password),
+                            onClick = { lastFmDialog = true },
+                        )
+                    }
                 }
             }
         }
@@ -117,11 +131,6 @@ fun IntegrationsSettingsScreen(
         item(key = "spotify") {
             SettingsGroup(stringResource(R.string.integrations_group_spotify)) {
                 when {
-                    !state.spotifyConfigured -> SettingsInfoRow(
-                        title = stringResource(R.string.integrations_group_spotify),
-                        subtitle = stringResource(R.string.integrations_not_configured),
-                        icon = Icons.Rounded.MusicNote,
-                    )
                     state.spotifyConnected -> {
                         SettingsInfoRow(
                             title = state.spotifyName?.let {
@@ -182,11 +191,6 @@ fun IntegrationsSettingsScreen(
         item(key = "discord") {
             SettingsGroup(stringResource(R.string.integrations_group_discord)) {
                 when {
-                    !state.discordConfigured -> SettingsInfoRow(
-                        title = stringResource(R.string.integrations_group_discord),
-                        subtitle = stringResource(R.string.integrations_not_configured),
-                        icon = Icons.Rounded.Forum,
-                    )
                     state.discordConnected -> {
                         SettingsInfoRow(
                             title = stringResource(R.string.integrations_connected),
@@ -254,6 +258,38 @@ fun IntegrationsSettingsScreen(
                 viewModel.saveCanvasCookie(cookie)
                 canvasDialog = false
             },
+        )
+    }
+
+    val consentUrl = state.authUrl
+    if (consentUrl != null && state.authInsideApp) {
+        val lastFmPage = consentUrl.startsWith("https://www.last.fm")
+        // Last.fm's callback is not a deep link, so its only way out of a page
+        // that will not render is the password row; Discord's redirect still
+        // reaches the app's own intent filter from any browser.
+        val openInBrowser: (() -> Unit)? = if (lastFmPage) {
+            null
+        } else {
+            {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(consentUrl)))
+                }
+                viewModel.onAuthUrlOpened()
+            }
+        }
+        BrowserLoginDialog(
+            url = consentUrl,
+            redirectPrefixes = AUTH_REDIRECTS,
+            title = stringResource(
+                if (lastFmPage) {
+                    R.string.integrations_lastfm_dialog_title
+                } else {
+                    R.string.integrations_discord_sign_in_title
+                },
+            ),
+            onOpenInBrowser = openInBrowser,
+            onDismiss = viewModel::cancelAuth,
+            onRedirect = viewModel::onAuthRedirect,
         )
     }
 }

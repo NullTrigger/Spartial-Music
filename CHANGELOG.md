@@ -70,6 +70,15 @@ All notable changes to Spartial Music are documented here. The format follows
 
 ### 🔄 Changed
 
+- Discord and Last.fm sign in on their own pages inside the app instead of
+  handing the whole flow to a browser: the consent sheet stops the redirect
+  before it loads and the app reads the grant straight out of it. Last.fm's
+  password sign-in sits beside it as the fallback, Discord can still be handed
+  to a browser where its redirect reaches the app's link filter, and the "Not
+  configured in this build" rows are gone - client IDs and keys live in
+  `local.properties`, where they always did, and a missing one now says so when
+  you tap Connect rather than replacing the whole section.
+
 - The floating tab bar is tinted glass in the literal sense: the selected tab's
   bubble, glyph and label take the colour of the track that is playing - sampled
   from its artwork with the player's own palette sampler - and the hue

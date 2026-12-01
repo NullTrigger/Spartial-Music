@@ -38,6 +38,13 @@ class IntegrationRedirects @Inject constructor() {
         const val SCHEME = "spartial"
         const val SPOTIFY_REDIRECT = "$SCHEME://oauth/spotify"
         const val DISCORD_REDIRECT = "$SCHEME://oauth/discord"
+
+        /**
+         * Last.fm has no registered redirect: `cb` is a parameter of every
+         * authorize call, so the app names its own and never loads it. The
+         * sheet stops the navigation at this URL and reads `token` from it.
+         */
+        const val LASTFM_REDIRECT = "https://nulltrigger.github.io/Spartial-Music/oauth/lastfm"
     }
 }
 

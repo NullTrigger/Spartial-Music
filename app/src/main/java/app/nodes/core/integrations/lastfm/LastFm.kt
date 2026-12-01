@@ -5,7 +5,9 @@
 
 package app.nodes.core.integrations.lastfm
 
+import android.net.Uri
 import app.nodes.BuildConfig
+import app.nodes.core.integrations.IntegrationRedirects
 import app.nodes.core.integrations.IntegrationSecrets
 import app.nodes.core.integrations.IntegrationSettings
 import app.nodes.core.model.Track
@@ -48,6 +50,40 @@ class LastFmClient @Inject constructor(
 
     val isConfigured: Boolean
         get() = BuildConfig.LASTFM_API_KEY.isNotBlank() && BuildConfig.LASTFM_API_SECRET.isNotBlank()
+
+    /**
+     * Last.fm's web sign-in: the listener grants access on last.fm's own page
+     * and the redirect carries a token, which [webSession] turns into the same
+     * session key the password flow produces. No password ever reaches the app.
+     */
+    suspend fun requestToken(): Result<String> = call(
+        "auth.getToken",
+        emptyMap(),
+        signed = true,
+    ).mapCatching { body ->
+        body["token"]?.jsonPrimitive?.contentOrNull ?: error("no token in the response")
+    }
+
+    /** The grant page for [token]; the redirect appends that same token back. */
+    fun authorizeUrl(token: String): String = Uri.parse(AUTHORIZE)
+        .buildUpon()
+        .appendQueryParameter("api_key", BuildConfig.LASTFM_API_KEY)
+        .appendQueryParameter("token", token)
+        .appendQueryParameter("cb", IntegrationRedirects.LASTFM_REDIRECT)
+        .build()
+        .toString()
+
+    suspend fun webSession(token: String): Result<LastFmSession> = call(
+        "auth.getSession",
+        mapOf("token" to token),
+        signed = true,
+    ).mapCatching { body ->
+        val session = body["session"]?.jsonObject ?: error("no session in the response")
+        LastFmSession(
+            key = session["key"]?.jsonPrimitive?.contentOrNull ?: error("no session key"),
+            username = session["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+        )
+    }
 
     /** Exchanges a username and password for the session key the rest of the API needs. */
     suspend fun mobileSession(username: String, password: String): Result<String> = call(
@@ -128,9 +164,13 @@ class LastFmClient @Inject constructor(
     }
 
     private companion object {
+        const val AUTHORIZE = "https://www.last.fm/api/auth/"
         const val ENDPOINT = "https://ws.audioscrobbler.com/2.0/"
     }
 }
+
+/** What a web sign-in yields: the scrobbling key and the name to show. */
+data class LastFmSession(val key: String, val username: String)
 
 /**
  * Decides when a track has been listened to enough to scrobble, and talks to

@@ -28,9 +28,6 @@ import kotlinx.coroutines.launch
 /** Everything the Integrations screen draws, in one snapshot. */
 data class IntegrationsUiState(
     val settings: IntegrationSettings = IntegrationSettings(),
-    val lastFmConfigured: Boolean = false,
-    val spotifyConfigured: Boolean = false,
-    val discordConfigured: Boolean = false,
     val lastFmConnected: Boolean = false,
     val spotifyConnected: Boolean = false,
     val spotifyName: String? = null,
@@ -40,6 +37,8 @@ data class IntegrationsUiState(
     val error: String? = null,
     /** Set once per tap; the screen opens it and calls [IntegrationsViewModel.onAuthUrlOpened]. */
     val authUrl: String? = null,
+    /** True when the consent page opens in the app's own sheet instead of a browser. */
+    val authInsideApp: Boolean = false,
 )
 
 /**
@@ -70,6 +69,7 @@ class IntegrationsViewModel @Inject constructor(
     private var pendingVerifier: String? = null
     private var pendingState: String? = null
     private var pendingService: String? = null
+    private var pendingLastFmToken: String? = null
 
     init {
         viewModelScope.launch {
@@ -84,9 +84,6 @@ class IntegrationsViewModel @Inject constructor(
     private fun refreshConnections() {
         _state.update {
             it.copy(
-                lastFmConfigured = lastFm.isConfigured,
-                spotifyConfigured = spotify.isConfigured,
-                discordConfigured = discord.isConfigured,
                 lastFmConnected = secrets.get(IntegrationSecrets.LASTFM_SESSION) != null,
                 spotifyConnected = spotify.isConnected,
                 discordConnected = discord.isAuthorized,
@@ -129,32 +126,99 @@ class IntegrationsViewModel @Inject constructor(
     }
 
     fun connectSpotify() {
-        if (!spotify.isConfigured) return
+        if (!spotify.isConfigured) {
+            _state.update { it.copy(error = "Spotify sign-in needs SPOTIFY_CLIENT_ID in local.properties.") }
+            return
+        }
         val verifier = Pkce.randomString()
         val state = Pkce.randomString(16)
         pendingVerifier = verifier
         pendingState = state
         pendingService = SPOTIFY
-        _state.update { it.copy(authUrl = spotify.authorizeUrl(verifier, state), error = null) }
+        _state.update {
+            it.copy(authUrl = spotify.authorizeUrl(verifier, state), authInsideApp = false, error = null)
+        }
+    }
+
+    /**
+     * Last.fm's own web sign-in: no password leaves the listener's keyboard, and
+     * the grant page opens in the same sheet Discord uses.
+     */
+    fun connectLastFm() {
+        if (!lastFm.isConfigured) {
+            _state.update {
+                it.copy(error = "Last.fm sign-in needs LASTFM_API_KEY and LASTFM_API_SECRET in local.properties.")
+            }
+            return
+        }
+        pendingVerifier = null
+        pendingState = null
+        pendingService = LASTFM
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null) }
+            lastFm.requestToken().fold(
+                onSuccess = { token ->
+                    if (pendingService == LASTFM) {
+                        pendingLastFmToken = token
+                        _state.update {
+                            it.copy(
+                                authUrl = lastFm.authorizeUrl(token),
+                                authInsideApp = true,
+                                busy = false,
+                            )
+                        }
+                    }
+                },
+                onFailure = { failure ->
+                    pendingService = null
+                    _state.update { it.copy(busy = false, error = failure.message) }
+                },
+            )
+        }
     }
 
     fun connectDiscord() {
-        if (!discord.isConfigured) return
+        if (!discord.isConfigured) {
+            _state.update { it.copy(error = "Discord sign-in needs DISCORD_APP_ID in local.properties.") }
+            return
+        }
         val verifier = Pkce.randomString()
         val state = Pkce.randomString(16)
         pendingVerifier = verifier
         pendingState = state
         pendingService = DISCORD
-        _state.update { it.copy(authUrl = discord.authorizeUrl(verifier, state), error = null) }
+        _state.update {
+            it.copy(authUrl = discord.authorizeUrl(verifier, state), authInsideApp = true, error = null)
+        }
     }
 
+    /** A consent page was handed to the system browser instead of the sheet. */
     fun onAuthUrlOpened() {
         _state.update { it.copy(authUrl = null) }
     }
 
+    /** The sheet was closed without a grant; the pending flow is dropped. */
+    fun cancelAuth() {
+        _state.update { it.copy(authUrl = null, authInsideApp = false) }
+        pendingVerifier = null
+        pendingState = null
+        pendingService = null
+        pendingLastFmToken = null
+    }
+
+    /** A redirect the sheet intercepted before the WebView could load it. */
+    fun onAuthRedirect(uri: Uri) {
+        handleRedirect(uri)
+    }
+
     private fun handleRedirect(uri: Uri) {
-        val service = uri.pathSegments.firstOrNull() ?: return
+        val service = serviceOf(uri) ?: return
         if (service != pendingService) return
+        _state.update { it.copy(authUrl = null, authInsideApp = false) }
+        if (service == LASTFM) {
+            finishLastFm(uri)
+            return
+        }
         val error = uri.getQueryParameter("error")
         if (error != null) {
             pendingVerifier = null
@@ -179,6 +243,34 @@ class IntegrationsViewModel @Inject constructor(
             } ?: return@launch
             result.fold(
                 onSuccess = {
+                    _state.update { it.copy(busy = false) }
+                    refreshConnections()
+                },
+                onFailure = { failure ->
+                    _state.update { it.copy(busy = false, error = failure.message) }
+                },
+            )
+        }
+    }
+
+    /** The redirect the sheet caught, named the way the pending flow is. */
+    private fun serviceOf(uri: Uri): String? {
+        if (uri.scheme == IntegrationRedirects.SCHEME) return uri.pathSegments.firstOrNull()
+        return if (uri.toString().startsWith(IntegrationRedirects.LASTFM_REDIRECT)) LASTFM else null
+    }
+
+    /** Last.fm's callback carries a token; the session key comes from the API. */
+    private fun finishLastFm(uri: Uri) {
+        val token = uri.getQueryParameter("token") ?: return
+        if (token != pendingLastFmToken) return
+        pendingService = null
+        pendingLastFmToken = null
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null) }
+            lastFm.webSession(token).fold(
+                onSuccess = { session ->
+                    secrets.put(IntegrationSecrets.LASTFM_SESSION, session.key)
+                    if (session.username.isNotBlank()) prefs.setLastFmUsername(session.username)
                     _state.update { it.copy(busy = false) }
                     refreshConnections()
                 },
@@ -236,5 +328,6 @@ class IntegrationsViewModel @Inject constructor(
     private companion object {
         const val SPOTIFY = "spotify"
         const val DISCORD = "discord"
+        const val LASTFM = "lastfm"
     }
 }

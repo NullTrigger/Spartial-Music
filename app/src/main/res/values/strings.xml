@@ -664,19 +664,24 @@
     <string name="settings_integrations">Integrations</string>
     <string name="settings_integrations_hint">Last.fm scrobbling, Spotify playlists and Canvas, Discord status</string>
     <string name="settings_integrations_note">These are optional and each one can be disconnected without touching your library. Secrets are stored encrypted on this device and are never uploaded anywhere but to the service you connected.</string>
-    <string name="integrations_not_configured">Not configured in this build. Add the key to local.properties to enable it.</string>
     <string name="integrations_connected_as">Connected as %1$s</string>
     <string name="integrations_connected">Connected</string>
     <string name="integrations_disconnect">Disconnect</string>
     <string name="integrations_connect">Connect</string>
     <string name="integrations_working">Working…</string>
     <string name="integrations_cancel">Cancel</string>
+    <string name="integrations_open_in_browser">Open in browser</string>
+    <string name="integrations_auth_note">This is the service\'s own sign-in page. Spartial only receives the code it sends back, never your password.</string>
+    <string name="integrations_page_failed">The page could not load. Check your connection, or open it in your browser instead.</string>
+    <string name="integrations_page_failed_password">The page could not load. Use the password sign-in instead.</string>
     <string name="integrations_credits">Canvas lookups follow BitChord (GPL-3.0). Spotify, Last.fm and Discord are trademarks of their owners; Spartial Music is not affiliated with, endorsed by, or sponsored by any of them.</string>
 
     <string name="integrations_group_lastfm">Last.fm</string>
     <string name="integrations_lastfm_connect">Connect Last.fm</string>
     <string name="integrations_lastfm_dialog_title">Sign in to Last.fm</string>
     <string name="integrations_lastfm_dialog_body">Spartial signs in through Last.fm\'s own mobile-session method and keeps only the session key, encrypted on this device. Your password is never stored.</string>
+    <string name="integrations_lastfm_web_hint">Signs in on Last.fm\'s own page and keeps only the session key, encrypted here.</string>
+    <string name="integrations_lastfm_password">Sign in with a password</string>
     <string name="integrations_lastfm_username">Username</string>
     <string name="integrations_lastfm_password">Password</string>
     <string name="integrations_lastfm_sign_in">Sign in</string>
@@ -707,6 +712,7 @@
 
     <string name="integrations_group_discord">Discord</string>
     <string name="integrations_discord_connect">Connect Discord</string>
+    <string name="integrations_discord_sign_in_title">Sign in to Discord</string>
     <string name="integrations_discord_hint">Shows what you are listening to on your Discord profile. Presence is sent from this device and never through a server of ours.</string>
     <string name="integrations_discord_presence">Show what I am listening to</string>
     <string name="integrations_discord_templates_note">The presence lines accept {song.name}, {artist.name} and {album.name}.</string>
