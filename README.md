@@ -170,10 +170,10 @@ Everything listed here is in the code today:
   Canvas covers) and **Discord** rich presence. Each one is off until you switch
   it on, and a broken integration answers "nothing" — it never touches playback.
   See [SPOTIFY.md](SPOTIFY.md) and [PRIVACY.md](PRIVACY.md).
-- 🫧 **The navigation bar wears the record** — real liquid glass (backdrop blur, a
-  refraction lens on the bubble, a chromatic rim) tinted by the colour of
-  whatever is playing. The selected tab fills in and takes the hue, and the whole
-  bar cross-fades when the song changes. With nothing loaded it is neutral glass.
+- 🫧 **The navigation bar wears the record** — a flat dark pill with a lighter
+  capsule, no blur and no frost. The selected tab's glyph and label take the
+  colour of whatever is playing, unselected tabs are white outlines that fill in
+  as the bubble arrives, and the bar is monochrome while nothing is loaded.
 - 🎨 **Home takes its colour from the hero poster** — the banner dissolves into
   the dominant tone of the song it is showing, and that colour bleeds down into
   the page. It cross-fades on swipe and respects reduced motion.
@@ -255,10 +255,13 @@ only appears on the five tab roots.
 - Near-black `#07080A` stage, layered glass surfaces, hairline borders.
 - White accent (`#F6F6F7`) with artwork-derived tints on Now Playing, Playlist,
   Album and Artist screens.
-- 🫧 **The nav bar is tinted by the music.** On API 33+ the bubble carries an AGSL
-  refraction lens and a chromatic rim; the pill and the bubble take a flat tint of
-  the playing track's palette, and the selected glyph fills in and adopts the hue.
-  Below API 31 the surface falls back to an overlay, never to a dark scrim.
+- 🫧 **The nav bar is flat and dark; the selection wears the music.** The pill is
+  `#131418` with a 7% white hairline and the bubble it rides in is `#282A30` - no
+  blur, no frost, no tint - so the bar reads identically over any page. The
+  selected tab's glyph and label take the playing track's palette accent, and
+  unselected tabs are white outlines that fill in as the bubble arrives. Glass
+  stays on the surfaces that read from the backdrop: the mini player and the Now
+  Playing capsules, which use the Haze + `RenderEffect` + AGSL tiers below.
 - The player and the Home hero read their colour from the artwork with a local
   palette sampler (`ui/theme/ArtworkPalette.kt`) - no network, no third-party SDK.
 - Rounded 20–30 dp cards, generous gutters, one shared spacing/radius/motion token
@@ -272,8 +275,8 @@ only appears on the five tab roots.
 ## 🧩 Features
 
 - [x] Five-tab floating navigation and a persistent mini player
-- [x] 🫧 Liquid-glass tab bar tinted by the playing track, with a refraction lens
-  on the bubble and filled/outline glyphs that swap as the selection arrives
+- [x] 🫧 Flat dark floating tab bar whose selected glyph and label are tinted by
+  the playing track, with filled/outline glyphs that swap as the selection arrives
 - [x] 🎧 **Last.fm scrobbling** - signed requests, position-based counting so a
   pause is not a listen, now-playing and loves, all opt-in
 - [x] 🟢 **Spotify** - account link in your browser, your playlists in Library,

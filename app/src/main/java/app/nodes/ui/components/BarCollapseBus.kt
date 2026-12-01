@@ -16,6 +16,12 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Collapsed/expanded state for the floating bar, shared between the scrolling
  * screens (which observe their own lists) and the bar in SpartialApp.
+ *
+ * **Nothing reads it at the moment.** The bar is one arrangement now: it stays
+ * the pill while you scroll instead of morphing into the circle row, because
+ * the morph competed with the content being scrolled. The screens keep
+ * reporting through [BarCollapseOnScroll] so that passing `collapsed` to
+ * [FloatingTabBar] is the only change needed to bring the two-state bar back.
  */
 object BarCollapseBus {
 

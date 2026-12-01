@@ -8,19 +8,13 @@ package app.nodes.ui.components
 import android.provider.Settings
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,9 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -76,13 +68,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nodes.R
+import app.nodes.ui.theme.SpartialSurface
+import app.nodes.ui.theme.SpartialSurfaceHighest
 import app.nodes.ui.theme.SpartialWhite
-import app.nodes.ui.theme.darkened
-import dev.chrisbanes.haze.HazeState
 import kotlin.math.abs
 
 /**
@@ -101,35 +92,21 @@ data class BottomNavItem(
 /* ------------------------------------------------------------------ colour */
 
 /**
- * The bar's frost is deeper than the shared default: it sits over pages whose
- * backdrop below the fold is near-black, and a light blur of near-black is
- * indistinguishable from an opaque slab.
+ * The bar's surfaces, flat. No blur, no frost, no tint: the reference is a dark
+ * slab with a lighter capsule sitting on it, and it takes what depth it has
+ * from those two tones alone. Over the near-black page, `SpartialSurface` is
+ * the slab and `SpartialSurfaceHighest` is the capsule.
  */
-private val BarBlurRadius = 16.dp
+private val BarSurface = SpartialSurface
+
+/** The capsule the selected tab rests in. */
+private val BarBubble = SpartialSurfaceHighest
 
 /**
- * How much of the playing track's hue the pill carries. A whisper: the bar has
- * to stay readable over any artwork, and its own shape is the thing on show.
+ * A hairline, so the slab's edge does not dissolve into the page behind it.
+ * The only ornament the bar keeps now that the glass is gone.
  */
-private const val PillTintAlpha = 0.12f
-
-/**
- * How much the bubble carries. It *is* the selection, so it takes more colour
- * than the pill it rides in - the tinted frost the reference asks for, still
- * translucent enough that the blurred backdrop reads through it.
- */
-private const val BubbleTintAlpha = 0.30f
-
-/**
- * The hue the frost carries, as distinct from the hue the glyph carries.
- *
- * The palette's accent is deliberately light - it has to stay readable drawn on
- * the glass - and a light colour at 30% over a dark backdrop washes to a grey
- * block instead of colouring it. The same hue darkened does the opposite: it
- * deepens the capsule and lets the pale glyph sit on top of it, which is the
- * contrast the reference gets from its solid pill.
- */
-private fun Color.glassHue(): Color = darkened(0.58f)
+private val BarEdge = Color.White.copy(alpha = 0.07f)
 
 /* ---------------------------------------------------------------- geometry */
 
@@ -183,15 +160,16 @@ private val BarHorizontalPadding = 16.dp
  * bottom edge sits 8dp above it. Both states bottom out on the same baseline,
  * `safeAreaBottom + 12dp`.
  *
- * **Expanded**: the glass pill (Home, Reel, Sessions, Library) with the
+ * **Expanded**: the dark pill (Home, Reel, Sessions, Library) with the
  * Search circle beside it. **Collapsed**: one row - the current tab's circle,
  * the mini player, Search - or, with nothing loaded, two equal circles centred
  * as a group.
  *
- * **Colour.** [accent] is the hue of whatever is playing. The tab the bubble
- * rests on takes it - glyph, label and the bubble's frost - and every other tab
- * stays a white outline. Null (nothing loaded) leaves the bar monochrome, which
- * is the look it had before the music was allowed to colour it.
+ * **Colour.** The bar itself is flat: a dark slab, a lighter capsule, and no
+ * glass. [accent] is the hue of whatever is playing and it belongs to the
+ * selection only - the glyph and label of the tab the bubble rests on - while
+ * every other tab stays a white outline. Null (nothing loaded) leaves the bar
+ * monochrome.
  *
  * **The bubble** rides in the pill as its own unclipped layer. It is the single
  * source of truth for the selection: its centre decides which tab glows, how
@@ -204,7 +182,6 @@ fun FloatingTabBar(
     currentRoute: String?,
     items: List<BottomNavItem>,
     onSelect: (String) -> Unit,
-    hazeState: HazeState? = null,
     collapsed: Boolean = false,
     miniPlayer: (@Composable () -> Unit)? = null,
     onExpand: () -> Unit = {},
@@ -224,62 +201,28 @@ fun FloatingTabBar(
         ) == 0f
     }
 
-    if (reduceMotion) {
-        BarContent(
-            collapsed = collapsed,
-            items = items,
-            pillItems = pillItems,
-            searchItem = searchItem,
-            currentRoute = currentRoute,
-            onSelect = onSelect,
-            onExpand = onExpand,
-            hazeState = hazeState,
-            miniPlayer = miniPlayer,
-            reduceMotion = reduceMotion,
-            accent = accent,
-            modifier = modifier,
-        )
-        return
-    }
-
-    // Collapsing on scroll used to swap the two layouts on a single frame, so
-    // the pill, the capsule and the search circle jumped between arrangements.
-    // Both layouts are now kept and cross-faded with the same spring language
-    // the capsule uses when it hands over to the player, and the outgoing one
-    // moves a few dp in the direction the finger went.
-    AnimatedContent(
-        targetState = collapsed,
+    // One arrangement at a time, and no transition between them. The bar
+    // changes shape when the list is scrolled and it simply *is* the other
+    // shape: the cross-fade that used to sit here is gone by request, because
+    // the scroll is the thing being read and a bar morphing underneath it
+    // competes with it. Reduced motion is handled inside, by the bubble's own
+    // settle, which snaps instead of springing.
+    BarContent(
+        collapsed = collapsed,
+        items = items,
+        pillItems = pillItems,
+        searchItem = searchItem,
+        currentRoute = currentRoute,
+        onSelect = onSelect,
+        onExpand = onExpand,
+        miniPlayer = miniPlayer,
+        reduceMotion = reduceMotion,
+        accent = accent,
         modifier = modifier,
-        contentAlignment = Alignment.BottomCenter,
-        transitionSpec = {
-            val spec = spring<IntOffset>(dampingRatio = 0.88f, stiffness = 460f)
-            (fadeIn(tween(durationMillis = 200, delayMillis = 50)) +
-                slideInVertically(spec) { height -> height / 5 })
-                .togetherWith(
-                    fadeOut(tween(durationMillis = 150)) +
-                        slideOutVertically(spec) { height -> height / 7 },
-                )
-                .using(SizeTransform(clip = false))
-        },
-        label = "barState",
-    ) { isCollapsed ->
-        BarContent(
-            collapsed = isCollapsed,
-            items = items,
-            pillItems = pillItems,
-            searchItem = searchItem,
-            currentRoute = currentRoute,
-            onSelect = onSelect,
-            onExpand = onExpand,
-            hazeState = hazeState,
-            miniPlayer = miniPlayer,
-            reduceMotion = reduceMotion,
-            accent = accent,
-        )
-    }
+    )
 }
 
-/** The two arrangements of the bar, so either can be animated. */
+/** The two arrangements of the bar: the pill row, or the collapsed circle row. */
 @Composable
 private fun BarContent(
     collapsed: Boolean,
@@ -289,7 +232,6 @@ private fun BarContent(
     currentRoute: String?,
     onSelect: (String) -> Unit,
     onExpand: () -> Unit,
-    hazeState: HazeState?,
     miniPlayer: (@Composable () -> Unit)?,
     reduceMotion: Boolean,
     accent: Color?,
@@ -330,7 +272,6 @@ private fun BarContent(
                         items = pillItems,
                         currentRoute = currentRoute,
                         onSelect = onSelect,
-                        hazeState = hazeState,
                         reduceMotion = reduceMotion,
                         accent = accent,
                     )
@@ -339,7 +280,6 @@ private fun BarContent(
                     item = searchItem,
                     selected = currentRoute == searchItem.route,
                     onSelect = onSelect,
-                    hazeState = hazeState,
                     size = PillHeight,
                     accent = accent,
                 )
@@ -351,10 +291,10 @@ private fun BarContent(
             currentRoute = currentRoute,
             onSelect = onSelect,
             onExpand = onExpand,
-            hazeState = hazeState,
             searchItem = searchItem,
             miniPlayer = miniPlayer,
             accent = accent,
+            modifier = modifier,
         )
     }
 }
@@ -374,10 +314,10 @@ private fun CollapsedRow(
     currentRoute: String?,
     onSelect: (String) -> Unit,
     onExpand: () -> Unit,
-    hazeState: HazeState?,
     searchItem: BottomNavItem,
     miniPlayer: (@Composable () -> Unit)?,
     accent: Color?,
+    modifier: Modifier = Modifier,
 ) {
     val hasSong = miniPlayer != null
     val settle = spring<Dp>(
@@ -390,7 +330,7 @@ private fun CollapsedRow(
         label = "collapsedGap",
     )
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = BarHorizontalPadding)
             .padding(bottom = BarBottomPadding),
@@ -405,13 +345,8 @@ private fun CollapsedRow(
         Box(
             modifier = Modifier
                 .size(BubbleRestHeight)
-                .liquidGlass(
-                    hazeState = hazeState,
-                    shape = CircleShape,
-                    blurRadius = BarBlurRadius,
-                    tint = accent?.glassHue(),
-                    tintAlpha = BubbleTintAlpha,
-                )
+                .background(BarSurface, CircleShape)
+                .border(1.dp, BarEdge, CircleShape)
                 .clickable(role = Role.Button, onClick = onExpand),
             contentAlignment = Alignment.Center,
         ) {
@@ -438,7 +373,6 @@ private fun CollapsedRow(
             item = searchItem,
             selected = currentRoute == searchItem.route,
             onSelect = onSelect,
-            hazeState = hazeState,
             size = BubbleRestHeight,
             accent = accent,
         )
@@ -450,29 +384,21 @@ private fun SearchCircle(
     item: BottomNavItem,
     selected: Boolean,
     onSelect: (String) -> Unit,
-    hazeState: HazeState?,
     size: Dp,
     accent: Color?,
 ) {
-    val touch = rememberLiquidTouch()
     val haptics = LocalHapticFeedback.current
     Box(
         modifier = Modifier
-            .liquidGlassTouch(touch)
             .size(size)
-            .liquidGlass(
-                hazeState = hazeState,
-                shape = CircleShape,
-                touchState = touch,
-                blurRadius = BarBlurRadius,
-                // Search sits outside the pill, so it carries the hue only
-                // while it is the selection: one coloured thing per selection,
-                // in either state of the bar.
-                tint = if (selected) accent?.glassHue() else null,
-                tintAlpha = BubbleTintAlpha,
-            )
-            .liquidGlassPress(touch, haptics)
-            .clickable(role = Role.Tab, onClick = { onSelect(item.route) })
+            .background(BarSurface, CircleShape)
+            .border(1.dp, BarEdge, CircleShape)
+            .clickable(role = Role.Tab, onClick = {
+                // The glass used to answer the press with a haptic of its own;
+                // a flat surface still should.
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onSelect(item.route)
+            })
             .testTag("tab-${item.route}")
             .semantics { this.selected = selected },
         contentAlignment = Alignment.Center,
@@ -487,7 +413,7 @@ private fun SearchCircle(
 }
 
 /**
- * The pill: one glass layer, one bubble layer, one icon layer.
+ * The pill: one slab layer, one bubble layer, one icon layer.
  *
  * The three are siblings, in that order, and none of them is an ancestor of the
  * next - which is what lets the bubble protrude past the pill without being
@@ -499,7 +425,6 @@ private fun TabPill(
     items: List<BottomNavItem>,
     currentRoute: String?,
     onSelect: (String) -> Unit,
-    hazeState: HazeState?,
     reduceMotion: Boolean,
     accent: Color?,
 ) {
@@ -509,7 +434,6 @@ private fun TabPill(
     // rests where it rests.
     val selectedIndex = items.indexOfFirst { it.route == currentRoute }
     val restIndex = selectedIndex.coerceAtLeast(0)
-    val bubbleTouch = rememberLiquidTouch()
     // Pointer input is a long-running coroutine. Always call the current
     // callback, not the one captured when the bar was first composed.
     val latestOnSelect by rememberUpdatedState(onSelect)
@@ -582,21 +506,6 @@ private fun TabPill(
             label = "bubbleStretch",
         )
 
-        // Keep the lens useful with its local coordinates. The gesture is on
-        // the whole pill, while the refraction shader draws inside the bubble.
-        fun updateTouch(x: Float, y: Float) {
-            val width = itemWidthPx *
-                (1f + (BubblePressedWidthScale - 1f) * growAnimated.value)
-            val height = with(density) {
-                (BubbleRestHeight +
-                    (BubblePressedHeight - BubbleRestHeight) * growAnimated.value).toPx()
-            }
-            bubbleTouch.position = Offset(
-                x = x - (liveCentre - width / 2f),
-                y = y - (with(density) { PillHeight.toPx() } - height) / 2f,
-            )
-        }
-
         // Route changes can also come from Back, accessibility or another
         // control. They request a settle here; the effect below is the only
         // owner of the resting Animatable, so animations cannot cancel or
@@ -623,26 +532,13 @@ private fun TabPill(
             }
         }
 
-        // Layer 1: the pill's own glass. A sibling of the bubble, never its
-        // parent, or the clip that rounds the pill would also cut the bubble's
-        // protrusion off.
+        // Layer 1: the slab. A sibling of the bubble, never its parent, or the
+        // clip that rounds the pill would also cut the bubble's protrusion off.
         Box(
             Modifier
                 .fillMaxSize()
-                .liquidGlass(
-                    hazeState = hazeState,
-                    shape = RoundedCornerShape(percent = 50),
-                    // The lens carries the edge treatment on this bar. Painting
-                    // the rim and the fringe on both surfaces doubles them
-                    // where they overlap, which reads as a glitch.
-                    chroma = false,
-                    blurRadius = BarBlurRadius,
-                    // The pill wears the hue faintly. Over a near-black page a
-                    // blur alone is a black slab, so this is what makes the bar
-                    // read as tinted glass rather than as a dark rounded rect.
-                    tint = accent?.glassHue(),
-                    tintAlpha = PillTintAlpha,
-                ),
+                .background(BarSurface, RoundedCornerShape(percent = 50))
+                .border(1.dp, BarEdge, RoundedCornerShape(percent = 50)),
         )
 
         // Layer 2: the bubble. No clip on this box or anything above it.
@@ -658,31 +554,11 @@ private fun TabPill(
                     .size(bubbleWidthDp, bubbleHeightDp)
                     .graphicsLayer {
                         // Stretch is animated back to rest as well, so release
-                        // never turns the lens into a different shape in one frame.
+                        // never turns the capsule into a different shape in one
+                        // frame.
                         scaleX = 1f + animatedStretch
                     }
-                    .liquidGlass(
-                        hazeState = hazeState,
-                        shape = RoundedCornerShape(percent = 50),
-                        touchState = bubbleTouch,
-                        refraction = pressed && !reduceMotion,
-                        // The lens rides on top of the bar's glass, so it
-                        // carries its own shadow. A full one on both surfaces
-                        // piles up into a dark halo around the bubble.
-                        shadowElevation = LiquidGlassDefaults.lensShadowElevation,
-                        shadowAlpha = LiquidGlassDefaults.lensShadowAlpha,
-                        // A flat hairline instead of the shared rim gradient:
-                        // the bar's rim already provides the specular edge, and
-                        // two gradients on top of each other band badly.
-                        borderBrush = SolidColor(Color.White.copy(alpha = 0.30f)),
-                        borderWidth = 1.dp,
-                        // The bubble is the selection, so it carries the hue
-                        // most strongly: a tinted frost, still translucent
-                        // enough that the blurred backdrop reads through the
-                        // colour rather than being replaced by it.
-                        tint = accent?.glassHue(),
-                        tintAlpha = BubbleTintAlpha,
-                    )
+                    .background(BarBubble, RoundedCornerShape(percent = 50))
                     .testTag("bubble"),
             )
         }
@@ -726,9 +602,7 @@ private fun TabPill(
 
                     pressed = true
                     stretch = 0f
-                    bubbleTouch.pressed = true
                     liveCentre = dragOrigin
-                    updateTouch(down.position.x, down.position.y)
                     hoverIndex = hoverOf(liveCentre)
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
 
@@ -743,7 +617,6 @@ private fun TabPill(
 
                         val clamped = clampCentre(x)
                         liveCentre = clamped
-                        updateTouch(x, change.position.y)
 
                         val hovered = hoverOf(clamped)
                         if (hovered != hoverIndex) {
@@ -780,7 +653,6 @@ private fun TabPill(
                 // animation finishes. Always report a real release, including
                 // Home: the caller decides whether to navigate or scroll top.
                 stretch = 0f
-                bubbleTouch.pressed = false
                 hoverIndex = releaseIndex
                 bubbleCentre.snapTo(releaseX)
                 pressed = false

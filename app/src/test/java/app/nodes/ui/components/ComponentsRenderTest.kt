@@ -64,7 +64,6 @@ class ComponentsRenderTest {
                     currentRoute = "home",
                     items = SpartialNavItems,
                     onSelect = { selected = it },
-                    hazeState = null,
                 )
             }
         }

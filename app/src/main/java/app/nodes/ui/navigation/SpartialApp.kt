@@ -36,7 +36,6 @@ import androidx.navigation.compose.rememberNavController
 import app.nodes.R
 import app.nodes.core.crash.AppSnapshot
 import app.nodes.ui.components.AddToPlaylistBus
-import app.nodes.ui.components.BarCollapseBus
 import app.nodes.ui.components.FloatingTabBar
 import app.nodes.ui.components.MessageBanner
 import app.nodes.ui.components.MiniPlayer
@@ -85,17 +84,14 @@ fun SpartialApp(startOnboarding: Boolean = false) {
     val navController = rememberNavController()
     val playerViewModel: PlayerViewModel = hiltViewModel()
     val playerState by playerViewModel.state.collectAsStateWithLifecycle()
-    // Collapsed state: scrolling screens report through the bus.
-    val collapsed by BarCollapseBus.collapsed.collectAsStateWithLifecycle()
+    // The bar does not change shape while you scroll any more: the scroll is
+    // the thing being read, and a bar rearranging itself underneath it
+    // competes with it. The screens still report movement through
+    // BarCollapseBus, so passing `collapsed` to FloatingTabBar below is all it
+    // would take to bring the two-state bar back.
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
     val inOnboarding = route in Routes.ONBOARDING_ROUTES
-    // Collapsing is a property of the screen you scrolled, not of the app: a
-    // fresh destination starts with the bar in its resting arrangement, or the
-    // next screen inherits a collapse it cannot undo itself.
-    LaunchedEffect(route) {
-        if (route != null) BarCollapseBus.set(false)
-    }
     // The bar is persistent: every screen except the full-screen player, the
     // pre-auth login flow and the first-run wizard keeps it docked, nested
     // screens included.
@@ -144,8 +140,8 @@ fun SpartialApp(startOnboarding: Boolean = false) {
     // route is copied somewhere a dying process can still read it.
     LaunchedEffect(route) { AppSnapshot.route = route }
 
-    // The glass bar and mini player blur whatever scrolls behind them; the
-    // NavHost content is that backdrop.
+    // The mini player blurs whatever scrolls behind it, and the NavHost content
+    // is that backdrop. The floating bar is flat and no longer samples it.
     val hazeState = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
 
     Box(
@@ -580,12 +576,10 @@ fun SpartialApp(startOnboarding: Boolean = false) {
                                 ScrollTopBus.request(target)
                             }
                         },
-                        hazeState = hazeState,
-                        collapsed = collapsed,
-                        // The music's hue, or null while nothing is loaded.
+                        // The music's hue, or null while nothing is loaded. It
+                        // colours the selected glyph and label only; the bar's
+                        // surfaces stay their own flat dark tones.
                         accent = nowPlaying?.let { navPalette.accent },
-                        // The collapsed tab circle expands the bar again.
-                        onExpand = { BarCollapseBus.set(false) },
                         // The mini capsule lives inside the bar in both
                         // states: stacked below the pill when expanded, in
                         // the row between the circles when collapsed.

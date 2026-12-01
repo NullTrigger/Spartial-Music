@@ -13,7 +13,8 @@ All notable changes to Spartial Music are documented here. The format follows
 > Sign-in takes you straight to avatar selection, and your account name becomes
 > your profile name. A notification now points you to a new APK when one is
 > published, and Home takes its colour from the poster in the hero banner. The
-> floating tab bar now wears the colour of whatever is playing.
+> floating tab bar is a flat dark pill, and the selected tab wears the colour of
+> whatever is playing.
 >
 > ![Spartial Music update](docs/update-banner.png)
 
@@ -79,14 +80,15 @@ All notable changes to Spartial Music are documented here. The format follows
   `local.properties`, where they always did, and a missing one now says so when
   you tap Connect rather than replacing the whole section.
 
-- The floating tab bar is tinted glass in the literal sense: the selected tab's
-  bubble, glyph and label take the colour of the track that is playing - sampled
-  from its artwork with the player's own palette sampler - and the hue
-  cross-fades when the song changes or the bubble moves. Unselected tabs are
-  white outlines that fill in as the bubble arrives, so the bar is one glyph set
-  at two weights, and the Reel icon moves onto the same grid as the rest. With
-  nothing loaded the bar stays the neutral glass it was; no other surface is
-  tinted by the music.
+- The floating tab bar is a flat dark slab with a lighter capsule: no blur, no
+  frost, no tinted glass, and no morph when the list scrolls. The colour of the
+  track that is playing belongs to the selection alone - the selected tab's
+  glyph and label take it, sampled from its artwork with the player's own
+  palette sampler, and it cross-fades when the song changes or the bubble moves.
+  Unselected tabs are white outlines that fill in as the bubble arrives, so the
+  bar is one glyph set at two weights, and the Reel icon moves onto the same grid
+  as the rest. With nothing loaded the bar is monochrome. Glass stays where it
+  earns its place: the mini player and the Now Playing capsules.
 - A signed-in account's display name now replaces the default "Listener" profile
   name; a name the user chose is never overwritten. Existing signed-in installs
   adopt the account name the next time the app starts.
