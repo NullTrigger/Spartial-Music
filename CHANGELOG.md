@@ -9,7 +9,8 @@ All notable changes to Spartial Music are documented here. The format follows
 > 🎵 **The latest update**
 >
 > YouTube Music playlists now show up in “Add to playlist” and can be pinned.
-> The equalizer keeps its labels tidy and recovers from a failed audio session.
+> The equalizer is now one response curve, with bass boost and virtualizer
+> sliders that no longer wait for a track to appear.
 > Sign-in takes you straight to avatar selection, and your account name becomes
 > your profile name. A notification now points you to a new APK when one is
 > published, and Home takes its colour from the poster in the hero banner. The
@@ -122,8 +123,15 @@ All notable changes to Spartial Music are documented here. The format follows
   playlists and refreshes them when it opens.
 - YouTube Music playlists had no Pin action in their overflow menu; pinning is
   now offered for remote playlists as well as local ones.
-- Equalizer band labels wrapped and pushed the sliders down at ±10 dB. Labels
-  are single-line and every band column has the same height.
+- The equalizer's row of band sliders is now one response curve: the device's
+  bands are the points, a smooth line runs through them, and the area down to
+  the 0 dB line is washed. Touch picks the nearest band and the drag moves that
+  one, so the frequency labels under the axis name exactly the cell you hold.
+  Labels stay single-line, so nothing shifts at ±10 dB or ±15 dB.
+- Bass boost and the virtualizer have sliders on the equalizer screen whether
+  or not a track is playing. They used to appear only once an audio session
+  attached, which read as a missing feature; on a device that offers neither,
+  the slider sits at rest with the reason written under it.
 - The equalizer could report "not available on this device" after one early
   audio-session failure. It now declares the required audio-settings permission
   and retries when playback becomes ready.

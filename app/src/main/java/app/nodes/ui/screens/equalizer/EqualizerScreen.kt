@@ -9,13 +9,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,13 +26,17 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -135,48 +138,45 @@ fun EqualizerScreen(
                 when {
                     state.effectsUnavailable -> ExplainerText(R.string.eq_unavailable)
                     state.bands.isEmpty() -> ExplainerText(R.string.eq_wait_session)
-                    else -> Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        state.bands.forEach { band ->
-                            BandSlider(
-                                band = band,
-                                levelDb = state.bandLevelsDb.getOrElse(band.index) { 0f },
-                                enabled = controlsEnabled,
-                                onDelta = { delta -> viewModel.adjustBandLevel(band.index, delta) },
-                            )
-                        }
-                    }
+                    else -> BandGraph(
+                        bands = state.bands,
+                        levelsDb = state.bandLevelsDb,
+                        enabled = controlsEnabled,
+                        onBandDelta = { index, delta ->
+                            viewModel.adjustBandLevel(index, delta)
+                        },
+                    )
                 }
             }
         }
 
-        if (state.bassBoostSupported || state.virtualizerSupported) {
-            item(key = "effects") {
-                SettingsGroup(stringResource(R.string.eq_effects)) {
-                    if (state.bassBoostSupported) {
-                        StrengthRow(
-                            title = stringResource(R.string.eq_bass_boost),
-                            strength = state.bassBoostStrength,
-                            enabled = controlsEnabled,
-                            onStrength = viewModel::setBassBoost,
-                        )
-                    }
-                    if (state.bassBoostSupported && state.virtualizerSupported) {
-                        SettingsDivider()
-                    }
-                    if (state.virtualizerSupported) {
-                        StrengthRow(
-                            title = stringResource(R.string.eq_virtualizer),
-                            strength = state.virtualizerStrength,
-                            enabled = controlsEnabled,
-                            onStrength = viewModel::setVirtualizer,
-                        )
-                    }
+        item(key = "effects") {
+            SettingsGroup(stringResource(R.string.eq_effects)) {
+                // Both sliders are always here. They used to appear only when
+                // the platform said yes, which meant they were missing until
+                // the first track played and silently absent forever on a
+                // device without them - indistinguishable from a bug. Now the
+                // unsupported one sits at rest with the reason under it.
+                StrengthRow(
+                    title = stringResource(R.string.eq_bass_boost),
+                    strength = state.bassBoostStrength,
+                    enabled = controlsEnabled && state.bassBoostSupported,
+                    onStrength = viewModel::setBassBoost,
+                )
+                if (!state.bassBoostSupported) {
+                    SettingsDivider()
+                    ExplainerText(R.string.eq_bass_boost_unsupported)
+                }
+                SettingsDivider()
+                StrengthRow(
+                    title = stringResource(R.string.eq_virtualizer),
+                    strength = state.virtualizerStrength,
+                    enabled = controlsEnabled && state.virtualizerSupported,
+                    onStrength = viewModel::setVirtualizer,
+                )
+                if (!state.virtualizerSupported) {
+                    SettingsDivider()
+                    ExplainerText(R.string.eq_virtualizer_unsupported)
                 }
             }
         }
@@ -250,92 +250,248 @@ private fun PresetChip(
     }
 }
 
+/* ------------------------------------------------------------------ graph */
+
+/** The curve's drawing height. The row of sliders it replaces was 150dp. */
+private val GraphHeight = 188.dp
+
+/** The handle radius, which is also the inset that keeps a handle whole. */
+private val GraphThumb = 9.dp
+
 /**
- * One device band: a vertical slider between the platform's own dB limits.
- * Drags report deltas, so no gesture ever starts from a stale level, and the
- * whole 52dp column is the touch target for TalkBack and fingers alike.
+ * The bands as one response curve instead of a row of sliders.
+ *
+ * The device's bands are the points on a graph: the curve runs smoothly
+ * through all of them, the area between the curve and the 0 dB line is washed,
+ * and a hairline grid marks the platform's own limits with 0 dB brighter than
+ * the rest. A touch picks the nearest band and the drag moves that one, so the
+ * frequency labels under the axis name exactly the cells you are grabbing.
+ *
+ * Drags report deltas, exactly as the sliders did: the curve never jumps to the
+ * finger on touch-down, you take hold of it where it is and pull. The
+ * controller still clamps every value to its own band's limits, so a device
+ * whose bands differ still draws and behaves per band.
  */
 @Composable
-private fun BandSlider(
-    band: EqualizerBand,
-    levelDb: Float,
+private fun BandGraph(
+    bands: List<EqualizerBand>,
+    levelsDb: List<Float>,
     enabled: Boolean,
-    onDelta: (Float) -> Unit,
+    onBandDelta: (Int, Float) -> Unit,
 ) {
-    val freqLabel = bandFrequencyLabel(band.centerFreqMilliHz)
-    val talkback = stringResource(R.string.eq_band_talkback, freqLabel, levelDb)
-    val range = band.maxLevelDb - band.minLevelDb
-    // labelSmall's 1.6sp tracking is meant for section headers. On the old
-    // 44dp column it made "-10.0 dB" and "14.0 kHz" wrap at the worst moment:
-    // the extra line changed the column height and shoved the slider down.
+    var active by remember { mutableStateOf(-1) }
+    // The vertical span is the widest limits any band reports. Devices answer
+    // with one range for all of them in practice, so this is the same number
+    // either way.
+    val floor = bands.minOfOrNull { it.minLevelDb } ?: 0f
+    val ceiling = bands.maxOfOrNull { it.maxLevelDb } ?: 0f
+    val span = (ceiling - floor).coerceAtLeast(1f)
+    // labelSmall's tracking is meant for section headers; on a frequency like
+    // "14.0 kHz" it invites a wrap, and a wrapped label moves the axis.
     val numberStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(52.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.eq_band_value, levelDb),
-            style = numberStyle,
-            color = SpartialGrey,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
+    val held = bands.getOrNull(active)
+    val readout = if (held != null) {
+        stringResource(
+            R.string.eq_graph_value,
+            bandFrequencyLabel(held.centerFreqMilliHz),
+            levelsDb.getOrElse(active) { 0f },
         )
-        Spacer(Modifier.height(6.dp))
+    } else {
+        stringResource(R.string.eq_graph_hint)
+    }
+    // One description for the whole curve, reading the bands in order the way
+    // the separate sliders each announced themselves.
+    val talkback = bands.joinToString(", ") { band ->
+        stringResource(
+            R.string.eq_band_talkback,
+            bandFrequencyLabel(band.centerFreqMilliHz),
+            levelsDb.getOrElse(band.index) { 0f },
+        )
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = readout,
+            style = numberStyle,
+            color = if (held != null) SpartialWhite else SpartialGrey,
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp),
+        )
         Box(
             modifier = Modifier
-                .width(52.dp)
-                .height(150.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .height(GraphHeight)
                 .semantics { contentDescription = talkback }
-                .pointerInput(band.index, enabled) {
-                    detectVerticalDragGestures { _, dragAmount ->
-                        if (enabled && range > 0f) {
-                            onDelta(-dragAmount / size.height * range)
-                        }
-                    }
+                .pointerInput(bands, enabled) {
+                    val thumbPx = GraphThumb.toPx()
+                    val usable = size.height.toFloat() - 2f * thumbPx
+                    detectDragGestures(
+                        onDragStart = { where ->
+                            active = nearestBand(where.x, size.width.toFloat(), bands.size)
+                        },
+                        onDragEnd = { active = -1 },
+                        onDragCancel = { active = -1 },
+                        onDrag = { change, drag ->
+                            change.consume()
+                            val index = active
+                            if (!enabled || index !in bands.indices || usable <= 0f) {
+                                return@detectDragGestures
+                            }
+                            val band = bands[index]
+                            val range = band.maxLevelDb - band.minLevelDb
+                            if (range > 0f) onBandDelta(index, -drag.y / usable * range)
+                        },
+                    )
                 },
         ) {
             Canvas(Modifier.matchParentSize()) {
-                val trackWidth = 4.dp.toPx()
-                val thumbRadius = 9.dp.toPx()
-                val x = size.width / 2f
-                val fraction = if (range > 0f) {
-                    ((levelDb - band.minLevelDb) / range).coerceIn(0f, 1f)
-                } else {
-                    0.5f
+                if (bands.isEmpty()) return@Canvas
+                val thumbPx = GraphThumb.toPx()
+                val usableH = (size.height - 2f * thumbPx).coerceAtLeast(1f)
+
+                // Band i sits at the centre of cell i, which is exactly where
+                // its label sits in the row below.
+                fun xOf(i: Int): Float = size.width * (i + 0.5f) / bands.size
+                fun yOf(db: Float): Float {
+                    val fraction = ((db - floor) / span).coerceIn(0f, 1f)
+                    return thumbPx + usableH * (1f - fraction)
                 }
-                val thumbY = thumbRadius + (size.height - 2 * thumbRadius) * (1f - fraction)
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.14f),
-                    topLeft = Offset(x - trackWidth / 2f, thumbRadius),
-                    size = Size(trackWidth, size.height - 2 * thumbRadius),
-                    cornerRadius = CornerRadius(trackWidth / 2f),
+
+                val points = List(bands.size) { i ->
+                    Offset(xOf(i), yOf(levelsDb.getOrElse(i) { 0f }))
+                }
+                val zeroY = yOf(0f)
+
+                listOf(yOf(ceiling), yOf(floor)).forEach { y ->
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.09f),
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 1f,
+                    )
+                }
+                drawLine(
+                    color = Color.White.copy(alpha = 0.22f),
+                    start = Offset(0f, zeroY),
+                    end = Offset(size.width, zeroY),
+                    strokeWidth = 1.dp.toPx(),
                 )
-                drawRoundRect(
-                    color = SpartialWhite.copy(alpha = 0.55f),
-                    topLeft = Offset(x - trackWidth / 2f, thumbY),
-                    size = Size(trackWidth, size.height - thumbRadius - thumbY),
-                    cornerRadius = CornerRadius(trackWidth / 2f),
+                points.forEach { point ->
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.05f),
+                        start = Offset(point.x, thumbPx),
+                        end = Offset(point.x, size.height - thumbPx),
+                        strokeWidth = 1f,
+                    )
+                }
+
+                // The curve, with flat tails to the edges so it reads as a
+                // response that carries on past the first and last band.
+                val curve = Path().apply {
+                    moveTo(0f, points.first().y)
+                    lineTo(points.first().x, points.first().y)
+                    curveThrough(points)
+                    lineTo(size.width, points.last().y)
+                }
+                drawPath(
+                    path = Path().apply {
+                        addPath(curve)
+                        lineTo(size.width, zeroY)
+                        lineTo(0f, zeroY)
+                        close()
+                    },
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            SpartialWhite.copy(alpha = 0.18f),
+                            Color.Transparent,
+                        ),
+                        startY = thumbPx,
+                        endY = size.height,
+                    ),
                 )
-                drawCircle(
+                drawPath(
+                    path = curve,
                     color = SpartialWhite,
-                    radius = thumbRadius,
-                    center = Offset(x, thumbY),
+                    style = Stroke(width = 2.dp.toPx()),
                 )
+
+                points.forEachIndexed { i, point ->
+                    val grabbed = active == i
+                    val radius = if (grabbed) thumbPx * 1.2f else thumbPx
+                    if (grabbed) {
+                        drawCircle(
+                            color = SpartialWhite.copy(alpha = 0.13f),
+                            radius = radius * 2.1f,
+                            center = point,
+                        )
+                    }
+                    // Hollow until held, so the curve stays the loudest thing
+                    // on the card. A dark core keeps a lifted handle readable
+                    // wherever the wash runs behind it.
+                    drawCircle(color = SpartialBlack, radius = radius, center = point)
+                    drawCircle(
+                        color = SpartialWhite,
+                        radius = radius,
+                        center = point,
+                        style = Stroke(width = 2.dp.toPx()),
+                    )
+                    if (grabbed) {
+                        drawCircle(color = SpartialWhite, radius = radius * 0.4f, center = point)
+                    }
+                }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = freqLabel,
-            style = numberStyle,
-            color = SpartialGrey,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        ) {
+            bands.forEach { band ->
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = bandFrequencyLabel(band.centerFreqMilliHz),
+                        style = numberStyle,
+                        color = if (active == band.index) SpartialWhite else SpartialGrey,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The band whose cell contains [x] - the same even split the labels use, so
+ *  what you touch is what moves and what is named underneath it. */
+private fun nearestBand(x: Float, width: Float, count: Int): Int =
+    if (count <= 0 || width <= 0f) {
+        -1
+    } else {
+        ((x / width) * count).toInt().coerceIn(0, count - 1)
+    }
+
+/**
+ * A smooth line through every point, assuming the path already sits on the
+ * first one. Each segment's control points come from its neighbours - the
+ * Catmull-Rom to cubic conversion - which keeps the curve passing exactly
+ * through the bands without the overshoot a plain quadratic gives between
+ * widely separated levels.
+ */
+private fun Path.curveThrough(points: List<Offset>) {
+    for (i in 0 until points.lastIndex) {
+        val before = points.getOrElse(i - 1) { points[i] }
+        val from = points[i]
+        val to = points[i + 1]
+        val after = points.getOrElse(i + 2) { points[i + 1] }
+        cubicTo(
+            from.x + (to.x - before.x) / 6f,
+            from.y + (to.y - before.y) / 6f,
+            to.x - (after.x - from.x) / 6f,
+            to.y - (after.y - from.y) / 6f,
+            to.x,
+            to.y,
         )
     }
 }

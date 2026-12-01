@@ -296,10 +296,13 @@
     <string name="eq_virtualizer">Virtualizer</string>
     <string name="eq_reset">Reset to flat</string>
     <string name="eq_open_system">Open system equalizer</string>
-    <string name="eq_band_value">%1$.1f dB</string>
     <string name="eq_band_hz">%1$.0f Hz</string>
     <string name="eq_band_khz">%1$.1f kHz</string>
     <string name="eq_band_talkback">%1$s, %2$.1f decibels</string>
+    <string name="eq_graph_value">%1$s · %2$.1f dB</string>
+    <string name="eq_graph_hint">Drag the curve to move a band.</string>
+    <string name="eq_bass_boost_unsupported">This device does not offer a bass boost to apps.</string>
+    <string name="eq_virtualizer_unsupported">This device does not offer a virtualizer to apps.</string>
     <string name="eq_strength_value">%1$d%%</string>
     <string name="eq_unavailable">The equalizer is not available on this device.</string>
     <string name="eq_wait_session">Bands appear once playback starts.</string>

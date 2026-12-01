@@ -179,8 +179,9 @@ Everything listed here is in the code today:
   the page. It cross-fades on swipe and respects reduced motion.
 - 📼 **YouTube Music playlists** now appear in *Add to playlist*, and they can be
   pinned from the playlist screen.
-- 🎚️ **Device equalizer** — presets, bass boost, virtualizer, system EQ fallback,
-  and band labels that stop wrapping mid-drag.
+- 🎚️ **Device equalizer** — a draggable response curve over the device's bands,
+  bass boost and virtualizer sliders that no longer wait for a track, presets,
+  and a system EQ fallback.
 - 🔔 **Update notification** — the app checks GitHub Releases twice a day and
   once at launch, then points you at the new APK for your flavour.
 - 💬 **Word-synced lyrics** — word timing where a source provides it

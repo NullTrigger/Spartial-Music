@@ -102,6 +102,21 @@ class EqualizerController @Inject constructor(
                 current.copy(bands = if (current.bands.isEmpty()) probed else current.bands)
             }
         }
+        // The same reasoning for the two strength effects. Without this the
+        // bass boost and virtualizer sliders only appeared once an audio
+        // session existed, which made the screen look like it had lost them -
+        // and on a device that genuinely has neither, there was nothing to
+        // explain why. The live session still gets the last word when it
+        // attaches, below.
+        scope.launch {
+            val support = probeEffectSupport()
+            _state.updateIf { current ->
+                current.copy(
+                    bassBoostSupported = current.bassBoostSupported || support.first,
+                    virtualizerSupported = current.virtualizerSupported || support.second,
+                )
+            }
+        }
         scope.launch {
             settings.equalizerSettings.collect { stored ->
                 _state.updateIf { current -> merge(current, stored) }
@@ -243,6 +258,35 @@ class EqualizerController @Inject constructor(
             }
         }.getOrDefault(emptyList())
     }
+
+    /**
+     * Whether the platform exposes each strength effect to apps at all. The
+     * only way to ask is to create one: `strengthSupported` is answered per
+     * effect instance, not per device. A device that refuses the constructor
+     * does not have the effect, and the answer is false rather than a crash.
+     */
+    private suspend fun probeEffectSupport(): Pair<Boolean, Boolean> =
+        withContext(Dispatchers.Default) {
+            val bass = runCatching {
+                val effect = BassBoost(EFFECT_PRIORITY, 0)
+                try {
+                    effect.strengthSupported
+                } finally {
+                    runCatching { effect.enabled = false }
+                    runCatching { effect.release() }
+                }
+            }.getOrDefault(false)
+            val spatial = runCatching {
+                val effect = Virtualizer(EFFECT_PRIORITY, 0)
+                try {
+                    effect.strengthSupported
+                } finally {
+                    runCatching { effect.enabled = false }
+                    runCatching { effect.release() }
+                }
+            }.getOrDefault(false)
+            bass to spatial
+        }
 
     private fun readBands(eq: Equalizer): List<EqualizerBand> {
         val range = eq.bandLevelRange
