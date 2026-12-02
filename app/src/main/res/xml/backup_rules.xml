@@ -17,4 +17,6 @@
     <include domain="database" path="." />
     <include domain="sharedpref" path="." />
     <exclude domain="sharedpref" path="innertube_session.xml" />
+    <exclude domain="sharedpref" path="integrations_vault.xml" />
+    <exclude domain="sharedpref" path="integrations_secrets.xml" />
 </full-backup-content>

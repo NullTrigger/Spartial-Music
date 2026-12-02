@@ -77,9 +77,8 @@ class SpartialApplication : Application(), ImageLoaderFactory {
         }
 
         appScope.launch {
-            // Feeds the Last.fm scrobbler and the Discord presence from one
-            // player-state stream. Lazily: the graph behind it touches the
-            // encrypted credential store, which is disk work.
+            // Feeds the Last.fm scrobbler from one player-state stream. Lazily:
+            // the graph opens the encrypted integration vault.
             nowPlayingBridge.get().start(appScope)
         }
 

@@ -25,9 +25,8 @@ data class AnimatedCover(
  * [find] runs while the previous page is still on screen, and the resolver
  * caches the answer per track id for the session.
  *
- * Policy (AGENTS.md): a provider may only use a public or official API, or
- * files the user supplies. Never a reverse-engineered private endpoint,
- * another service's login cookie or token, or scraped pages.
+ * Providers may use documented public APIs or files the user supplies. They
+ * never capture another service's password, cookie or browser session.
  */
 interface AnimatedCoverProvider {
     val id: String
@@ -36,7 +35,6 @@ interface AnimatedCoverProvider {
 }
 
 object CoverProviderIds {
-    const val SPOTIFY_CANVAS = "spotify-canvas"
     const val USER_LOOP = "user-loop"
     const val YOUTUBE_MUSIC = "youtubemusic"
 }

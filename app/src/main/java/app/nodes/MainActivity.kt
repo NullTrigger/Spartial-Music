@@ -33,7 +33,7 @@ import app.nodes.core.data.AppSettings
 import app.nodes.core.crash.CrashReport
 import app.nodes.core.crash.CrashStore
 import app.nodes.core.data.SettingsRepository
-import app.nodes.core.integrations.IntegrationRedirects
+import app.nodes.core.integrations.IntegrationRedirect
 import app.nodes.core.source.youtubemusic.InnerTubeAuth
 import app.nodes.core.update.UpdateNotifier
 import app.nodes.ui.navigation.SpartialApp
@@ -60,7 +60,7 @@ class MainActivity : FragmentActivity() {
     lateinit var updateNotifier: UpdateNotifier
 
     @Inject
-    lateinit var integrationRedirects: IntegrationRedirects
+    lateinit var integrationRedirect: IntegrationRedirect
 
     @Volatile
     private var settingsLoaded = false
@@ -80,7 +80,7 @@ class MainActivity : FragmentActivity() {
 
     private fun handleIntegrationRedirect(intent: Intent?) {
         val data = intent?.data ?: return
-        if (data.scheme == IntegrationRedirects.SCHEME) integrationRedirects.deliver(data)
+        integrationRedirect.accept(data)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

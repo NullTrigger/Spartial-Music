@@ -6,164 +6,185 @@
 package app.nodes.core.integrations.spotify
 
 import android.net.Uri
+import app.nodes.core.integrations.IntegrationRedirect
+import app.nodes.core.integrations.IntegrationService
+import app.nodes.core.integrations.IntegrationVault
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-/** One Spotify playlist as the Library rail shows it. */
-data class SpotifyPlaylist(
-    val id: String,
-    val name: String,
-    val artworkUrl: String?,
-    val owner: String?,
-    val trackCount: Int,
-    /** Spotify's own algorithmic playlists (Discover Weekly, Daily Mixes...). */
-    val isMadeForYou: Boolean,
-) {
-    val externalUrl: String get() = "https://open.spotify.com/playlist/$id"
-}
-
-/** One Spotify track, before it is matched to a playable YouTube Music result. */
-data class SpotifyTrack(
-    val id: String,
-    val title: String,
-    val artist: String,
-    val album: String?,
-    val durationMs: Long,
-) {
-    val externalUrl: String get() = "https://open.spotify.com/track/$id"
-}
-
-/**
- * The read side of Spotify's Web API: the endpoints the app actually uses.
- *
- * Responses are walked by hand through [JsonObject] rather than mapped to
- * serialization types. The payloads are deep and Spotify adds fields often;
- * an extractor that only reads what it needs cannot break on a new key, and it
- * keeps the DTO surface from becoming a second schema to maintain.
- */
 @Singleton
 class SpotifyApi @Inject constructor(
-    private val auth: SpotifyAuth,
-    private val client: OkHttpClient,
+    private val http: OkHttpClient,
+    private val vault: IntegrationVault,
 ) {
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun account(): SpotifyAccount? = get("/v1/me")?.let { me ->
-        SpotifyAccount(
-            id = me.str("id") ?: return@let null,
-            displayName = me.str("display_name") ?: me.str("id").orEmpty(),
-            imageUrl = me["images"]?.jsonArray?.firstOrNull()
-                ?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull,
-        )
+    fun authorizeUrl(clientId: String, state: String, verifier: String): String =
+        Uri.parse(AUTHORIZE).buildUpon()
+            .appendQueryParameter("client_id", clientId)
+            .appendQueryParameter("response_type", "code")
+            .appendQueryParameter("redirect_uri", IntegrationRedirect.SPOTIFY_REDIRECT)
+            .appendQueryParameter("code_challenge_method", "S256")
+            .appendQueryParameter("code_challenge", challenge(verifier))
+            .appendQueryParameter("state", state)
+            .appendQueryParameter("scope", "playlist-read-private playlist-read-collaborative")
+            .build().toString()
+
+    suspend fun exchange(clientId: String, code: String, verifier: String): Boolean = withContext(Dispatchers.IO) {
+        tokenRequest(clientId, FormBody.Builder()
+            .add("grant_type", "authorization_code").add("code", code)
+            .add("redirect_uri", IntegrationRedirect.SPOTIFY_REDIRECT)
+            .add("client_id", clientId).add("code_verifier", verifier).build())
     }
 
-    suspend fun playlists(limit: Int = 50): List<SpotifyPlaylist> {
-        val root = get("/v1/me/playlists", mapOf("limit" to limit.toString())) ?: return emptyList()
-        val items = root["items"]?.jsonArray ?: return emptyList()
-        return items.mapNotNull { element ->
-            val item = element as? JsonObject ?: return@mapNotNull null
-            val id = item.str("id") ?: return@mapNotNull null
-            val ownerId = item["owner"]?.jsonObject?.str("id")
-            SpotifyPlaylist(
-                id = id,
-                name = item.str("name").orEmpty(),
-                artworkUrl = item["images"]?.jsonArray?.firstOrNull()
-                    ?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull,
-                owner = item["owner"]?.jsonObject?.str("display_name"),
-                trackCount = item["tracks"]?.jsonObject?.int("total") ?: 0,
-                isMadeForYou = ownerId == "spotify",
-            )
+    private suspend fun refresh(clientId: String): Boolean {
+        val refresh = vault.read(IntegrationService.SPOTIFY, "refresh") ?: return false
+        return tokenRequest(clientId, FormBody.Builder()
+            .add("grant_type", "refresh_token").add("refresh_token", refresh)
+            .add("client_id", clientId).build())
+    }
+
+    private suspend fun tokenRequest(clientId: String, body: FormBody): Boolean = runCatching {
+        val req = Request.Builder().url(TOKEN).post(body).build()
+        http.newCall(req).execute().use { response ->
+            val root = runCatching { json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject }.getOrNull()
+                ?: return@use false
+            if (!response.isSuccessful) return@use false
+            val access = root.text("access_token") ?: return@use false
+            val refresh = root.text("refresh_token") ?: vault.read(IntegrationService.SPOTIFY, "refresh")
+                ?: return@use false
+            val expiry = System.currentTimeMillis() + (root.long("expires_in") ?: 3600L) * 1000L
+            val oldValues = listOf("client_id", "access", "refresh", "expires_at", "account")
+                .map { name -> name to vault.read(IntegrationService.SPOTIFY, name) }
+            val values = buildList {
+                add("client_id" to clientId); add("access" to access)
+                add("refresh" to refresh); add("expires_at" to expiry.toString())
+                oldValues.firstOrNull { it.first == "account" }?.second?.let { add("account" to it) }
+            }
+            val saved = values.all { (name, value) -> vault.save(IntegrationService.SPOTIFY, name, value) }
+            if (!saved) {
+                vault.clearService(IntegrationService.SPOTIFY)
+                oldValues.forEach { (name, value) -> value?.let { vault.save(IntegrationService.SPOTIFY, name, it) } }
+            }
+            saved
+        }
+    }.getOrDefault(false)
+
+    suspend fun accountName(clientId: String): String? = apiObject(clientId, "/v1/me")?.let {
+        (it.text("display_name") ?: it.text("id") ?: "Spotify").also {
+            vault.save(IntegrationService.SPOTIFY, "account", it)
         }
     }
 
-    suspend fun playlistTracks(playlistId: String, limit: Int = 100): List<SpotifyTrack> {
-        val root = get("/v1/playlists/$playlistId/items", mapOf("limit" to limit.toString()))
-            ?: return emptyList()
-        val entries = root["items"]?.jsonArray ?: return emptyList()
-        return entries.mapNotNull { element ->
-            val entry = element as? JsonObject ?: return@mapNotNull null
-            // Spotify renamed the wrapper from "track" to "item"; accept both.
-            val track = (entry["item"] ?: entry["track"])?.jsonObject ?: return@mapNotNull null
-            parseTrack(track)
+    fun storedAccountName(): String? = vault.read(IntegrationService.SPOTIFY, "account")
+
+    suspend fun isConnected(clientId: String): Boolean =
+        vault.read(IntegrationService.SPOTIFY, "client_id") == clientId &&
+            vault.read(IntegrationService.SPOTIFY, "refresh") != null
+
+    /** Fully follows Spotify pagination; limits are clamped to service-supported values. */
+    suspend fun playlists(clientId: String): Result<List<SpotifyPlaylist>> {
+        if (!isConnected(clientId)) return Result.failure(IllegalStateException("not_connected"))
+        return withContext(Dispatchers.IO) { runCatching {
+        val result = mutableListOf<SpotifyPlaylist>()
+        var path: String? = "/v1/me/playlists?limit=50"
+        while (path != null) {
+            val page = apiObject(clientId, path) ?: error("Spotify playlist request failed")
+            page["items"]?.jsonArray.orEmpty().forEach { value ->
+                val p = value.jsonObject
+                val id = p.text("id") ?: return@forEach
+                result += SpotifyPlaylist(id, p.text("name").orEmpty())
+            }
+            path = page.text("next")?.let(::apiPath)
         }
+        result
+    } }
     }
 
-    suspend fun topTracks(limit: Int = 20): List<SpotifyTrack> {
-        val root = get("/v1/me/top/tracks", mapOf("limit" to limit.toString(), "time_range" to "medium_term"))
-            ?: return emptyList()
-        return root["items"]?.jsonArray?.mapNotNull { it.jsonObject.let(::parseTrack) }.orEmpty()
-    }
-
-    suspend fun recentlyPlayed(limit: Int = 20): List<SpotifyTrack> {
-        val root = get("/v1/me/player/recently-played", mapOf("limit" to limit.toString()))
-            ?: return emptyList()
-        val items: JsonArray = root["items"]?.jsonArray ?: return emptyList()
-        return items.mapNotNull { element ->
-            val track = (element as? JsonObject)?.get("track")?.jsonObject ?: return@mapNotNull null
-            parseTrack(track)
+    /** February 2026 playlist API response shape: `items[].item`. */
+    suspend fun playlistTracks(clientId: String, playlistId: String): Result<List<SpotifyTrack>> {
+        if (!isConnected(clientId)) return Result.failure(IllegalStateException("not_connected"))
+        return withContext(Dispatchers.IO) { runCatching {
+        val result = mutableListOf<SpotifyTrack>()
+        var path: String? = "/v1/playlists/${Uri.encode(playlistId)}/items?limit=100"
+        while (path != null) {
+            val page = apiObject(clientId, path) ?: error("Spotify playlist request failed")
+            page["items"]?.jsonArray.orEmpty().forEach { entry ->
+                val item = entry.jsonObject["item"]?.jsonObject ?: return@forEach
+                val title = item.text("name") ?: return@forEach
+                val artists = item["artists"]?.jsonArray?.mapNotNull { runCatching { it.jsonObject.text("name") }.getOrNull() }.orEmpty()
+                if (artists.isEmpty()) return@forEach
+                result += SpotifyTrack(title, artists.joinToString(", "), item["album"]?.jsonObject?.text("name"), item.long("duration_ms") ?: 0L)
+            }
+            path = page.text("next")?.let(::apiPath)
         }
+        result
+    } }
     }
 
-    /** Text search used to resolve a track id for the Canvas lookup. */
-    suspend fun searchTrackId(query: String): String? {
-        val root = get("/v1/search", mapOf("q" to query, "type" to "track", "limit" to "10"))
-            ?: return null
-        return root["tracks"]?.jsonObject?.get("items")?.jsonArray?.firstOrNull()
-            ?.jsonObject?.str("id")
-    }
+    private fun apiPath(next: String): String? = runCatching {
+        val uri = Uri.parse(next)
+        require(uri.scheme == "https" && uri.host == "api.spotify.com")
+        (uri.encodedPath + (uri.encodedQuery?.let { "?$it" } ?: ""))
+    }.getOrNull()
 
-    internal suspend fun get(path: String, query: Map<String, String> = emptyMap()): JsonObject? {
-        val token = auth.accessToken() ?: return null
-        val url = Uri.parse(BASE + path).buildUpon().apply {
-            query.forEach { (key, value) -> appendQueryParameter(key, value) }
-        }.build().toString()
-        val request = Request.Builder()
-            .url(url)
-            .header("Authorization", "Bearer $token")
-            .header("Accept", "application/json")
-            .build()
-        return withContext(Dispatchers.IO) {
+    private suspend fun apiObject(clientId: String, path: String): JsonObject? = withContext(Dispatchers.IO) {
+        if (!path.startsWith("/") || path.startsWith("//")) return@withContext null
+        if (vault.read(IntegrationService.SPOTIFY, "client_id") != clientId) return@withContext null
+        val expires = vault.read(IntegrationService.SPOTIFY, "expires_at")?.toLongOrNull() ?: 0L
+        var access = vault.read(IntegrationService.SPOTIFY, "access")
+        if (access == null || expires < System.currentTimeMillis() + 60_000L) {
+            if (!refresh(clientId)) return@withContext null
+            access = vault.read(IntegrationService.SPOTIFY, "access") ?: return@withContext null
+        }
+        suspend fun doRequest(token: String) = withContext(Dispatchers.IO) {
             runCatching {
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) return@use null
-                    json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject
+                val req = Request.Builder().url("https://api.spotify.com$path")
+                    .header("Authorization", "Bearer $token").build()
+                http.newCall(req).execute().use { r ->
+                    if (r.code == 401 || !r.isSuccessful) null
+                    else runCatching { json.parseToJsonElement(r.body?.string().orEmpty()).jsonObject }.getOrNull()
                 }
             }.getOrNull()
         }
+        doRequest(access!!)?.let { return@withContext it }
+        if (!refresh(clientId)) return@withContext null
+        access = vault.read(IntegrationService.SPOTIFY, "access") ?: return@withContext null
+        doRequest(access)
     }
 
-    private fun parseTrack(track: JsonObject): SpotifyTrack? {
-        val id = track.str("id") ?: return null
-        val artists = track["artists"]?.jsonArray
-            ?.mapNotNull { it.jsonObject.str("name") }
-            .orEmpty()
-        return SpotifyTrack(
-            id = id,
-            title = track.str("name").orEmpty(),
-            artist = artists.joinToString(", "),
-            album = track["album"]?.jsonObject?.str("name"),
-            durationMs = track.int("duration_ms")?.toLong() ?: 0L,
-        )
-    }
+    fun disconnect(): Boolean = vault.clearService(IntegrationService.SPOTIFY)
 
-    private fun JsonObject.str(key: String): String? =
-        this[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-
-    private fun JsonObject.int(key: String): Int? =
-        this[key]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+    private fun JsonObject.text(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
+    private fun JsonObject.long(key: String): Long? = text(key)?.toLongOrNull()
 
     private companion object {
-        const val BASE = "https://api.spotify.com"
+        const val AUTHORIZE = "https://accounts.spotify.com/authorize"
+        const val TOKEN = "https://accounts.spotify.com/api/token"
     }
 }
+
+data class SpotifyPlaylist(val id: String, val name: String)
+data class SpotifyTrack(val title: String, val artist: String, val album: String?, val durationMs: Long)
+
+internal fun spotifyVerifier(): String {
+    val bytes = ByteArray(64).also(SecureRandom()::nextBytes)
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+}
+
+internal fun challenge(verifier: String): String = Base64.getUrlEncoder().withoutPadding()
+    .encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))

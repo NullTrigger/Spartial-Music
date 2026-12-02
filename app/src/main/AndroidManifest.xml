@@ -42,22 +42,22 @@
             android:name=".MainActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.Spartial.Starting"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Spotify and Discord send the OAuth code back here. The scheme is
-                 ours alone; the host/prefix pair keeps the two apart. -->
+            <!-- Official Last.fm and Spotify OAuth callbacks return only to
+                 this activity. Random state is validated in IntegrationRedirect. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="spartial"
-                    android:host="oauth" />
+                    android:host="integration" />
             </intent-filter>
         </activity>
 

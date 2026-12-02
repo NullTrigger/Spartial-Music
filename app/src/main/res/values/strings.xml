@@ -674,9 +674,9 @@
     <string name="artist_star">Save artist</string>
     <string name="artist_top_songs">Top Songs</string>
     <string name="artist_songs_count">%1$d songs</string>
-    <!-- Integrations: Last.fm, Spotify and Discord. -->
+    <!-- Official Last.fm and Spotify integrations. -->
     <string name="settings_integrations">Integrations</string>
-    <string name="settings_integrations_hint">Last.fm scrobbling, Spotify playlists and Canvas, Discord status</string>
+    <string name="settings_integrations_hint">Last.fm scrobbling and Spotify playlist import</string>
     <string name="settings_integrations_note">These are optional and each one can be disconnected without touching your library. Secrets are stored encrypted on this device and are never uploaded anywhere but to the service you connected.</string>
     <string name="integrations_connected_as">Connected as %1$s</string>
     <string name="integrations_connected">Connected</string>
@@ -688,17 +688,13 @@
     <string name="integrations_auth_note">This is the service\'s own sign-in page. Spartial only receives the code it sends back, never your password.</string>
     <string name="integrations_page_failed">The page could not load. Check your connection, or open it in your browser instead.</string>
     <string name="integrations_page_failed_password">The page could not load. Use the password sign-in instead.</string>
-    <string name="integrations_credits">Canvas lookups follow BitChord (GPL-3.0). Spotify, Last.fm and Discord are trademarks of their owners; Spartial Music is not affiliated with, endorsed by, or sponsored by any of them.</string>
+    <string name="integrations_credits">Spotify and Last.fm are trademarks of their owners. Spartial Music is not affiliated with, endorsed by, or sponsored by either service.</string>
 
     <string name="integrations_group_lastfm">Last.fm</string>
     <string name="integrations_lastfm_connect">Connect Last.fm</string>
     <string name="integrations_lastfm_dialog_title">Sign in to Last.fm</string>
-    <string name="integrations_lastfm_dialog_body">Spartial signs in through Last.fm\'s own mobile-session method and keeps only the session key, encrypted on this device. Your password is never stored.</string>
+
     <string name="integrations_lastfm_web_hint">Signs in on Last.fm\'s own page and keeps only the session key, encrypted here.</string>
-    <string name="integrations_lastfm_use_password">Sign in with a password</string>
-    <string name="integrations_lastfm_username">Username</string>
-    <string name="integrations_lastfm_password">Password</string>
-    <string name="integrations_lastfm_sign_in">Sign in</string>
     <string name="integrations_scrobbling">Scrobble tracks</string>
     <string name="integrations_scrobbling_hint">A track counts after half its length or four minutes, whichever comes first.</string>
     <string name="integrations_now_playing">Send now playing</string>
@@ -706,41 +702,16 @@
 
     <string name="integrations_group_spotify">Spotify</string>
     <string name="integrations_spotify_connect">Connect Spotify</string>
-    <string name="integrations_spotify_hint">Your playlists and recommendations appear in Library and on Home. Playback resolves each track to the same song on YouTube Music, because Spotify does not let other apps stream its audio.</string>
-    <string name="integrations_spotify_library">Show Spotify playlists in Library</string>
-    <string name="integrations_spotify_home">Spotify recommendations on Home</string>
-    <string name="integrations_canvas">Animated covers from Spotify</string>
-    <string name="integrations_canvas_hint">Uses the Canvas video Spotify\'s own player shows. It needs a Spotify web session, which is stored encrypted and used only to fetch covers.</string>
-    <string name="integrations_canvas_connect">Connect Canvas session</string>
-    <string name="integrations_canvas_connected">Canvas session saved</string>
-    <string name="integrations_canvas_forget">Forget Canvas session</string>
-    <string name="integrations_canvas_dialog_title">Spotify web session</string>
-    <string name="integrations_canvas_dialog_body">Sign in on this page, then tap the button. Only the sp_dc session cookie is kept, encrypted, and only for Canvas lookups.</string>
-    <string name="integrations_canvas_save">Use this session</string>
-    <string name="integrations_canvas_login_tab">Sign in</string>
-    <string name="integrations_canvas_paste_tab">Paste a cookie</string>
-    <string name="integrations_canvas_retry">Retry</string>
-    <string name="integrations_canvas_load_failed">The page could not load. Check your connection, or paste the cookie instead.</string>
-    <string name="integrations_canvas_paste_help">On a computer, sign in at open.spotify.com, open the browser developer tools, and copy the sp_dc cookie value here. It is stored encrypted and used only for covers.</string>
-    <string name="integrations_canvas_paste_label">sp_dc value</string>
-
-    <string name="integrations_group_discord">Discord</string>
-    <string name="integrations_discord_connect">Connect Discord</string>
-    <string name="integrations_discord_sign_in_title">Sign in to Discord</string>
-    <string name="integrations_discord_hint">Shows what you are listening to on your Discord profile. Presence is sent from this device and never through a server of ours.</string>
-    <string name="integrations_discord_presence">Show what I am listening to</string>
-    <string name="integrations_discord_templates_note">The presence lines accept {song.name}, {artist.name} and {album.name}.</string>
-
-    <!-- Spotify content in Library and on Home. -->
-    <string name="library_spotify_section">From Spotify</string>
-    <string name="library_spotify_hint">Your playlists, played from YouTube Music</string>
-    <string name="library_spotify_empty">No Spotify playlists yet</string>
-    <string name="home_spotify_section">Made for you on Spotify</string>
-    <string name="home_spotify_hint">Discover Weekly and your top tracks, matched to YouTube Music</string>
-    <string name="spotify_playlist_importing">Matching tracks on YouTube Music…</string>
-    <string name="spotify_open_in_spotify">Open in Spotify</string>
-    <string name="spotify_not_matched">No YouTube Music match</string>
-    <string name="spotify_match_failed">Could not match enough tracks to play this playlist</string>
-    <string name="spotify_play_playlist">Play on YouTube Music</string>
+    <string name="integrations_spotify_hint">Authorize read-only access in Spotify’s own browser page. Playlist imports use metadata only and are saved as local playlists.</string>
+    <string name="integrations_spotify_client_id">Spotify app Client ID</string>
+    <string name="integrations_spotify_client_id_hint">Create a Spotify developer app and register spartial://integration/spotify as its redirect URI. This public Client ID is stored locally; never enter a client secret.</string>
+    <string name="integrations_spotify_load_playlists">Choose a playlist to import</string>
+    <string name="integrations_spotify_import_file">Import a Spotify playlist file</string>
+    <string name="integrations_spotify_import_file_hint">Select a Spotify CSV playlist export. Metadata only; no password or token is requested.</string>
+    <string name="integrations_spotify_import_heading">Spotify playlists</string>
+    <string name="integrations_spotify_import_action">Import as a local playlist</string>
+    <string name="integrations_spotify_imported">Imported %1$d matched tracks to %2$s</string>
+    <string name="integrations_spotify_privacy">Only playlist metadata is read. Matched tracks come from the active music catalogue; Spotify audio is never streamed or downloaded.</string>
+    <string name="spotify_match_failed">Spotify track match failed</string>
 
 </resources>

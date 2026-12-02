@@ -83,12 +83,12 @@ android {
 
         buildConfigField("String", "YOUTUBE_API_KEY", "\"${secret("YOUTUBE_API_KEY")}\"")
         buildConfigField("String", "YOUTUBE_OAUTH_CLIENT_ID", "\"${secret("YOUTUBE_OAUTH_CLIENT_ID")}\"")
-        // Optional integrations. Empty means "not configured in this build":
-        // the matching Settings section says so and everything else is absent.
+        // Last.fm build credentials are optional; Spotify users supply their
+        // own public client ID in Integrations settings, never in this build.
         buildConfigField("String", "LASTFM_API_KEY", "\"${secret("LASTFM_API_KEY")}\"")
         buildConfigField("String", "LASTFM_API_SECRET", "\"${secret("LASTFM_API_SECRET")}\"")
-        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"${secret("SPOTIFY_CLIENT_ID")}\"")
-        buildConfigField("String", "DISCORD_APP_ID", "\"${secret("DISCORD_APP_ID")}\"")
+
+
     }
 
     /**

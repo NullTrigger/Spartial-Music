@@ -33,17 +33,7 @@ YOUTUBE_OAUTH_CLIENT_ID=
 LASTFM_API_KEY=
 LASTFM_API_SECRET=
 
-# Spotify (optional). Create an app at https://developer.spotify.com/dashboard
-# and add this exact redirect URI:
-#     spartial://oauth/spotify
-# The client id is public; there is no client secret (PKCE is used).
+# Spotify's public Client ID is supplied by the listener in Settings. No
+# client secret, password, token, or cookie is requested or stored in this file.
+# Register the app redirect URI: spartial://integration/spotify
 # See SPOTIFY.md.
-# ---------------------------------------------------------------------------
-SPOTIFY_CLIENT_ID=
-
-# Discord (optional). Create an application at
-# https://discord.com/developers/applications and add this exact redirect URI:
-#     spartial://oauth/discord
-# The client id is public; presence is sent from the device, not a server.
-# ---------------------------------------------------------------------------
-DISCORD_APP_ID=
