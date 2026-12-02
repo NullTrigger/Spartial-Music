@@ -47,13 +47,17 @@ data class EqualizerExchange(
         const val FORMAT = "spartial-eq"
         const val SCHEMA_VERSION = 1
     }
-
-    /** The file's control points in ascending frequency, Hz and dB. */
-    val curve: List<Pair<Double, Double>>
-        get() = bandFrequenciesMilliHz.zip(levelsDb)
-            .map { (milliHz, db) -> milliHz / 1000.0 to db.toDouble() }
-            .sortedBy { (hz, _) -> hz }
 }
+
+/**
+ * The file's control points in ascending frequency, hertz and decibels. An
+ * extension rather than a member, so there is nothing in the serializable
+ * class for a reader to have to know the plugin ignores.
+ */
+private val EqualizerExchange.curve: List<Pair<Double, Double>>
+    get() = bandFrequenciesMilliHz.zip(levelsDb)
+        .map { (milliHz, db) -> milliHz / 1000.0 to db.toDouble() }
+        .sortedBy { (hz, _) -> hz }
 
 /** The platform's own 0..1000 scale for bass boost and the virtualizer. */
 private const val MAX_STRENGTH = 1000

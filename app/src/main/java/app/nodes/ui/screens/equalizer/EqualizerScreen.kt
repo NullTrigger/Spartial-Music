@@ -339,14 +339,17 @@ private fun BandGraph(
         stringResource(R.string.eq_graph_hint)
     }
     // One description for the whole curve, reading the bands in order the way
-    // the separate sliders each announced themselves.
-    val talkback = bands.joinToString(", ") { band ->
+    // the separate sliders each announced themselves. map is the shape that
+    // works here: joinToString's transform is a *nullable* lambda, which the
+    // Compose compiler will not treat as a composable context, so the strings
+    // are read in a map and joined afterwards.
+    val talkback = bands.map { band ->
         stringResource(
             R.string.eq_band_talkback,
             bandFrequencyLabel(band.centerFreqMilliHz),
             levelsDb.getOrElse(band.index) { 0f },
         )
-    }
+    }.joinToString(", ")
 
     Column(Modifier.fillMaxWidth()) {
         Text(
