@@ -153,7 +153,7 @@ private fun presetOrCustom(
     if (presetId !in EqualizerPresets.PRESET_IDS) return EqualizerPresets.CUSTOM
     val named = EqualizerPresets.levelsFor(presetId, bandFrequenciesMilliHz)
     return if (named.size == levels.size &&
-        named.indices().all { abs(named[it] - levels[it]) < 0.1f }
+        named.indices.all { abs(named[it] - levels[it]) < 0.1f }
     ) {
         presetId
     } else {

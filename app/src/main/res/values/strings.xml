@@ -709,6 +709,7 @@
     <string name="integrations_spotify_import_file">Import a Spotify playlist file</string>
     <string name="integrations_spotify_import_file_hint">Select a Spotify CSV playlist export. Metadata only; no password or token is requested.</string>
     <string name="integrations_spotify_import_heading">Spotify playlists</string>
+    <string name="library_spotify_section">Spotify playlists</string>
     <string name="integrations_spotify_import_action">Import as a local playlist</string>
     <string name="integrations_spotify_imported">Imported %1$d matched tracks to %2$s</string>
     <string name="integrations_spotify_privacy">Only playlist metadata is read. Matched tracks come from the active music catalogue; Spotify audio is never streamed or downloaded.</string>
