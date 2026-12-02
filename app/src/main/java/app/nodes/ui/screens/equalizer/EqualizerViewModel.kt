@@ -15,6 +15,7 @@ import app.nodes.core.model.EqualizerExchangeResult
 import app.nodes.playback.EqualizerController
 import app.nodes.playback.EqualizerUiState
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
