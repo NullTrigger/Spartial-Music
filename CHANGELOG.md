@@ -10,7 +10,8 @@ All notable changes to Spartial Music are documented here. The format follows
 >
 > YouTube Music playlists now show up in “Add to playlist” and can be pinned.
 > The equalizer is now one response curve, with bass boost and virtualizer
-> sliders that no longer wait for a track to appear.
+> sliders that no longer wait for a track to appear, and it can be saved to a
+> file or read back from one.
 > Sign-in takes you straight to avatar selection, and your account name becomes
 > your profile name. A notification now points you to a new APK when one is
 > published, and Home takes its colour from the poster in the hero banner. The
@@ -45,6 +46,13 @@ All notable changes to Spartial Music are documented here. The format follows
   auto-advance - the gradient cross-fades to the new song's tone. It scrolls
   with the banner, respects the system reduced-motion setting, and is Home
   alone: no other screen is tinted by it.
+- Export and import of the equalizer's settings from the equalizer screen:
+  one versioned JSON file holding the curve, the bands it was written for, the
+  preset and both effect levels. Importing resamples the curve at this
+  device's own bands, so a curve shaped on a 3-band phone keeps its shape on a
+  10-band tablet instead of spraying five numbers across ten sliders. A file
+  that is not an equalizer file, or comes from a newer app, is refused with
+  the reason and changes nothing.
 - A notification when a newer APK is published to GitHub Releases. The app checks
   twice a day and once at launch, then opens the matching APK download.
 - Lyrics provider credit: the source that answered is always shown under the

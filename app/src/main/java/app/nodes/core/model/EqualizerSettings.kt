@@ -97,6 +97,20 @@ object EqualizerPresets {
         return bandFrequenciesMilliHz.map { milliHz -> interpolate(points, milliHz / 1000.0) }
     }
 
+    /**
+     * Sample an arbitrary curve - the control points of an exported file, for
+     * instance - at the bands this device has. [levelsFor] and this share one
+     * interpolation, which is what lets a curve drawn for a 5-band phone land
+     * on a 10-band tablet and keep its shape. A curve with no points is a flat
+     * line at 0 dB.
+     */
+    fun levelsForCurve(curve: List<Pair<Double, Double>>, bandFrequenciesMilliHz: List<Int>): List<Float> =
+        if (curve.isEmpty()) {
+            bandFrequenciesMilliHz.map { 0f }
+        } else {
+            bandFrequenciesMilliHz.map { milliHz -> interpolate(curve, milliHz / 1000.0) }
+        }
+
     private fun interpolate(points: List<Pair<Double, Double>>, freqHz: Double): Float {
         val first = points.first()
         val last = points.last()

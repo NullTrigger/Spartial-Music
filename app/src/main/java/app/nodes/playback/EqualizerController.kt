@@ -13,7 +13,10 @@ import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
 import app.nodes.core.data.SettingsRepository
 import app.nodes.core.model.EqualizerPresets
+import app.nodes.core.model.EqualizerExchangeResult
 import app.nodes.core.model.EqualizerSettings
+import app.nodes.core.model.decodeEqualizerExchange
+import app.nodes.core.model.encodeEqualizerExchange
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -208,6 +211,43 @@ class EqualizerController @Inject constructor(
 
     /** Flat preset, effects at zero. */
     fun reset() = updateSettings { EqualizerSettings() }
+
+    /**
+     * The live settings as a file body. The state's levels are used rather
+     * than the ones in preferences because they are already resolved against
+     * this device's bands, and beside them go those bands' frequencies, so the
+     * curve means something on any device that reads it. See
+     * [app.nodes.core.model.EqualizerExchange].
+     */
+    fun exportFile(): String {
+        val s = _state.value
+        return encodeEqualizerExchange(
+            settings = EqualizerSettings(
+                enabled = s.enabled,
+                presetId = s.presetId,
+                bandLevelsDb = s.bandLevelsDb,
+                bassBoostStrength = s.bassBoostStrength,
+                virtualizerStrength = s.virtualizerStrength,
+            ),
+            bandFrequenciesMilliHz = s.bands.map { it.centerFreqMilliHz },
+        )
+    }
+
+    /**
+     * Read a file and, when it is ours, make it the device's settings. The
+     * returned result says which of the three happened so the screen can say
+     * it out loud; nothing is written on the two failures.
+     */
+    fun importFile(raw: String): EqualizerExchangeResult {
+        val result = decodeEqualizerExchange(raw, _state.value.bands.map { it.centerFreqMilliHz })
+        if (result is EqualizerExchangeResult.Applied) {
+            updateSettings { result.settings }
+        }
+        return result
+    }
+
+    /** The preset id for a file name: readable, and stable across devices. */
+    fun currentPresetId(): String = _state.value.presetId
 
     /**
      * The system's own audio-effect panel, or null when the device ships

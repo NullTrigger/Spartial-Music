@@ -296,6 +296,17 @@
     <string name="eq_virtualizer">Virtualizer</string>
     <string name="eq_reset">Reset to flat</string>
     <string name="eq_open_system">Open system equalizer</string>
+    <string name="eq_exchange">Export &amp; import</string>
+    <string name="eq_export">Export settings</string>
+    <string name="eq_export_hint">Save this curve, its bands and the effect levels as a JSON file</string>
+    <string name="eq_import">Import settings</string>
+    <string name="eq_import_hint">Read a Spartial equalizer file and fit its curve to this device</string>
+    <string name="eq_export_done">Equalizer settings saved</string>
+    <string name="eq_export_failed">Export failed: %1$s</string>
+    <string name="eq_import_done">Equalizer settings imported</string>
+    <string name="eq_import_failed">That file could not be read</string>
+    <string name="eq_import_not_eq">That file is not Spartial equalizer settings</string>
+    <string name="eq_import_newer">That file comes from a newer version of the app</string>
     <string name="eq_band_hz">%1$.0f Hz</string>
     <string name="eq_band_khz">%1$.1f kHz</string>
     <string name="eq_band_talkback">%1$s, %2$.1f decibels</string>

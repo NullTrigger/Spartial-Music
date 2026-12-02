@@ -5,6 +5,8 @@
 
 package app.nodes.ui.screens.equalizer
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nodes.R
 import app.nodes.playback.EqualizerBand
 import app.nodes.core.model.EqualizerPresets
+import app.nodes.ui.components.MessageBanner
 import app.nodes.ui.screens.player.PlayerViewModel
 import app.nodes.ui.screens.settings.SettingsDivider
 import app.nodes.ui.screens.settings.SettingsGroup
@@ -87,11 +90,31 @@ fun EqualizerScreen(
     val controlsEnabled = state.enabled && !embedded
     val context = LocalContext.current
     val systemIntent = viewModel.systemEqualizerIntent()
+    val message by viewModel.message.collectAsStateWithLifecycle()
+
+    // One versioned JSON file out, one in. Neither needs a storage
+    // permission: the picker hands over a URI this app may read or write.
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> viewModel.exportTo(uri) }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> viewModel.importFrom(uri) }
 
     SettingsScaffold(
         title = stringResource(R.string.eq_title),
         onBack = onBack,
     ) {
+        val banner = message
+        if (banner != null) {
+            item(key = "message") {
+                MessageBanner(
+                    message = banner,
+                    onDismiss = viewModel::dismissMessage,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
         item(key = "enable") {
             SettingsGroup(stringResource(R.string.eq_title)) {
                 SettingsSwitchRow(
@@ -178,6 +201,22 @@ fun EqualizerScreen(
                     SettingsDivider()
                     ExplainerText(R.string.eq_virtualizer_unsupported)
                 }
+            }
+        }
+
+        item(key = "exchange") {
+            SettingsGroup(stringResource(R.string.eq_exchange)) {
+                SettingsValueRow(
+                    title = stringResource(R.string.eq_export),
+                    subtitle = stringResource(R.string.eq_export_hint),
+                    onClick = { exportLauncher.launch(viewModel.suggestedFileName()) },
+                )
+                SettingsDivider()
+                SettingsValueRow(
+                    title = stringResource(R.string.eq_import),
+                    subtitle = stringResource(R.string.eq_import_hint),
+                    onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                )
             }
         }
 

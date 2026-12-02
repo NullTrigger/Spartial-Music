@@ -181,7 +181,8 @@ Everything listed here is in the code today:
   pinned from the playlist screen.
 - 🎚️ **Device equalizer** — a draggable response curve over the device's bands,
   bass boost and virtualizer sliders that no longer wait for a track, presets,
-  and a system EQ fallback.
+  export/import as a JSON file that resamples itself onto another device's
+  bands, and a system EQ fallback.
 - 🔔 **Update notification** — the app checks GitHub Releases twice a day and
   once at launch, then points you at the new APK for your flavour.
 - 💬 **Word-synced lyrics** — word timing where a source provides it
@@ -306,7 +307,8 @@ only appears on the five tab roots.
 - [x] Persistent queue: restored paused after a restart, with shuffle state
 - [x] Infinite queue ("Autoplay similar songs"): source related tracks first,
   then the local library, deduped and trimmed
-- [x] Device equalizer with presets, bass boost, virtualizer and system EQ fallback
+- [x] Device equalizer with presets, bass boost, virtualizer, export/import to a
+  versioned JSON file and system EQ fallback
 - [x] Synced `.lrc` lyrics with nine configurable sources, each credited on
   screen; third-party unlicensed sources are opt-in
 - [x] Library backup and restore to a versioned JSON file (no credentials)
