@@ -5,6 +5,7 @@
 
 package app.nodes.ui.screens.settings
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.nodes.BuildConfig
@@ -35,6 +36,7 @@ data class IntegrationsUiState(
     val lastFmConnected: Boolean = false,
     val spotifyConnected: Boolean = false,
     val authUrl: String? = null,
+    val authService: IntegrationService? = null,
     val busy: Boolean = false,
     val error: String? = null,
     val message: String? = null,
@@ -95,14 +97,15 @@ class IntegrationsViewModel @Inject constructor(
             _state.update { it.copy(error = "Last.fm API credentials are not configured in this build.") }
             return
         }
-        val state = redirect.begin(IntegrationService.LASTFM)
         viewModelScope.launch {
             _state.update { it.copy(busy = true, error = null, message = null) }
             lastFm.requestAuthToken().fold(
                 onSuccess = { token ->
                     lastFmAuthToken = token
                     val currentState = redirect.begin(IntegrationService.LASTFM)
-                    _state.update { it.copy(busy = false, authUrl = lastFm.authorizeUrl(token, currentState)) }
+                    _state.update {
+                        it.copy(busy = false, authUrl = lastFm.authorizeUrl(token, currentState), authService = IntegrationService.LASTFM)
+                    }
                 },
                 onFailure = {
                     redirect.cancel(IntegrationService.LASTFM)
@@ -124,20 +127,31 @@ class IntegrationsViewModel @Inject constructor(
         _state.update {
             it.copy(
                 authUrl = spotify.authorizeUrl(clientId, state, pkceVerifier),
+                authService = IntegrationService.SPOTIFY,
                 error = null,
                 message = null,
             )
         }
     }
 
-    fun onAuthUrlOpened() { _state.update { it.copy(authUrl = null) } }
+    /** Called by the in-app sign-in page when it reaches a spartial:// callback. */
+    fun onBrowserRedirect(uri: Uri) {
+        val accepted = redirect.accept(uri)
+        _state.update {
+            it.copy(
+                authUrl = null,
+                authService = null,
+                error = if (accepted) it.error else "Sign-in could not be completed. Please try again.",
+            )
+        }
+    }
 
     fun cancelAuth() {
         redirect.cancel(IntegrationService.LASTFM)
         redirect.cancel(IntegrationService.SPOTIFY)
         verifier = null
         lastFmAuthToken = null
-        _state.update { it.copy(authUrl = null) }
+        _state.update { it.copy(authUrl = null, authService = null) }
     }
 
     private fun handleRedirect(callback: IntegrationCallback) {
@@ -184,6 +198,7 @@ class IntegrationsViewModel @Inject constructor(
                             error = if (connected) null else "Spotify sign-in failed. Check your Client ID and redirect URI.",
                         )
                     }
+                    if (connected) loadPlaylists()
                 }
             }
         }

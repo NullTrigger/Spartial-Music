@@ -1,0 +1,105 @@
+/*
+ * Copyright (C) 2026 The Spartial Music Authors.
+ * Licensed under GPL-3.0-or-later. See LICENSE.
+ */
+
+package app.nodes.ui.screens.settings
+
+import android.annotation.SuppressLint
+import android.net.Uri
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import app.nodes.R
+import app.nodes.core.integrations.IntegrationRedirect
+import app.nodes.ui.theme.SpartialGreyDim
+
+/**
+ * The service's own sign-in page, shown inside the app so the listener never
+ * leaves Spartial Music. The app only receives the spartial:// callback; it
+ * never reads the page's fields or the WebView's cookies.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun IntegrationLoginDialog(
+    title: String,
+    url: String,
+    onCallback: (Uri) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val context = LocalContext.current
+    val currentCallback by rememberUpdatedState(onCallback)
+    var failed by remember(url) { mutableStateOf(false) }
+    val webView = remember(url) {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val uri = request?.url ?: return true
+                    if (uri.scheme == IntegrationRedirect.SCHEME) {
+                        currentCallback(uri)
+                        return true
+                    }
+                    // Only the service's https pages load here; every other scheme is blocked.
+                    return uri.scheme != "https"
+                }
+
+                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                    if (request?.isForMainFrame == true) failed = true
+                }
+            }
+            loadUrl(url)
+        }
+    }
+    DisposableEffect(webView) { onDispose { webView.destroy() } }
+
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onCancel) { Text(stringResource(R.string.integrations_cancel)) }
+                    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp))
+                }
+                if (failed) Text(
+                    stringResource(R.string.integrations_page_failed),
+                    color = SpartialGreyDim,
+                    modifier = Modifier.padding(16.dp),
+                )
+                AndroidView(factory = { webView }, modifier = Modifier.weight(1f).fillMaxWidth())
+            }
+        }
+    }
+}

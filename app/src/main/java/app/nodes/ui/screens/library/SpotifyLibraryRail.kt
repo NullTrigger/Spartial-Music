@@ -5,9 +5,16 @@
 
 package app.nodes.ui.screens.library
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -29,8 +37,11 @@ import app.nodes.core.model.SourceResult
 import app.nodes.core.source.SourceRegistry
 import app.nodes.core.model.Track
 import app.nodes.playback.PlaybackController
+import app.nodes.ui.components.Artwork
+import app.nodes.ui.components.SectionHeader
 import app.nodes.ui.theme.SpartialGrey
 import app.nodes.ui.theme.SpartialGreyDim
+import app.nodes.ui.theme.SpartialSpacing
 import app.nodes.ui.theme.SpartialWhite
 import app.nodes.ui.screens.settings.SettingsValueRow
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -136,8 +147,44 @@ fun SpotifyLibraryRail(viewModel: SpotifyRailViewModel = hiltViewModel()) {
     }
 }
 
+/**
+ * Spotify's own made-for-you playlists on Home. Spotify no longer offers
+ * recommendations to third-party apps, so this shows only the playlists
+ * Spotify makes for the listener, and nothing is inferred or scraped.
+ */
 @Composable
 fun SpotifyHomeRail(viewModel: SpotifyRailViewModel = hiltViewModel()) {
-    // Official Spotify no longer exposes recommendations to third-party apps.
-    // The feature intentionally renders nothing rather than infer or scrape them.
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val madeForYou = state.playlists.filter { it.isMadeForYou }
+    if (!state.connected || madeForYou.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = 26.dp)) {
+        SectionHeader(title = stringResource(R.string.home_spotify_section))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = SpartialSpacing.gutter),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(items = madeForYou, key = { it.id }) { playlist ->
+                Column(Modifier.width(150.dp).clickable { viewModel.play(playlist) }) {
+                    Artwork(
+                        artworkUri = playlist.artworkUrl,
+                        title = playlist.name,
+                        modifier = Modifier.size(150.dp),
+                    )
+                    Text(
+                        playlist.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = SpartialWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        }
+        if (state.message == "no-match") Text(
+            stringResource(R.string.spotify_match_failed),
+            color = SpartialGrey,
+            modifier = Modifier.padding(horizontal = SpartialSpacing.gutter, vertical = 6.dp),
+        )
+    }
 }

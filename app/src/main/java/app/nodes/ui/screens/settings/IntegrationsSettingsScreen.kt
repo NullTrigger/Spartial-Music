@@ -5,8 +5,6 @@
 
 package app.nodes.ui.screens.settings
 
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nodes.R
+import app.nodes.core.integrations.IntegrationService
 import app.nodes.ui.theme.SpartialGrey
 import app.nodes.ui.theme.SpartialGreyDim
 
@@ -51,11 +49,16 @@ fun IntegrationsSettingsScreen(
         }
     }
 
-    LaunchedEffect(state.authUrl) {
-        val url = state.authUrl ?: return@LaunchedEffect
-        if (runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.isSuccess) {
-            viewModel.onAuthUrlOpened()
-        } else viewModel.showError("No browser is available to open the sign-in page.")
+    state.authUrl?.let { url ->
+        IntegrationLoginDialog(
+            title = stringResource(
+                if (state.authService == IntegrationService.SPOTIFY) R.string.integrations_spotify_dialog_title
+                else R.string.integrations_lastfm_dialog_title,
+            ),
+            url = url,
+            onCallback = viewModel::onBrowserRedirect,
+            onCancel = viewModel::cancelAuth,
+        )
     }
 
     SettingsScaffold(

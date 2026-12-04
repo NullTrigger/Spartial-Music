@@ -107,7 +107,12 @@ class SpotifyApi @Inject constructor(
             page["items"]?.jsonArray.orEmpty().forEach { value ->
                 val p = value.jsonObject
                 val id = p.text("id") ?: return@forEach
-                result += SpotifyPlaylist(id, p.text("name").orEmpty())
+                result += SpotifyPlaylist(
+                    id = id,
+                    name = p.text("name").orEmpty(),
+                    ownerId = p["owner"]?.jsonObject?.text("id"),
+                    artworkUrl = p["images"]?.jsonArray?.firstOrNull()?.jsonObject?.text("url"),
+                )
             }
             path = page.text("next")?.let(::apiPath)
         }
@@ -178,7 +183,15 @@ class SpotifyApi @Inject constructor(
     }
 }
 
-data class SpotifyPlaylist(val id: String, val name: String)
+data class SpotifyPlaylist(
+    val id: String,
+    val name: String,
+    val ownerId: String? = null,
+    val artworkUrl: String? = null,
+) {
+    /** Playlists Spotify makes for the listener itself (owner "spotify"). */
+    val isMadeForYou: Boolean get() = ownerId == "spotify"
+}
 data class SpotifyTrack(val title: String, val artist: String, val album: String?, val durationMs: Long)
 
 internal fun spotifyVerifier(): String {

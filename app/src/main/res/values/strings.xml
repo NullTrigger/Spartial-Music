@@ -693,6 +693,7 @@
     <string name="integrations_group_lastfm">Last.fm</string>
     <string name="integrations_lastfm_connect">Connect Last.fm</string>
     <string name="integrations_lastfm_dialog_title">Sign in to Last.fm</string>
+    <string name="integrations_spotify_dialog_title">Sign in to Spotify</string>
 
     <string name="integrations_lastfm_web_hint">Signs in on Last.fm\'s own page and keeps only the session key, encrypted here.</string>
     <string name="integrations_scrobbling">Scrobble tracks</string>
@@ -710,6 +711,7 @@
     <string name="integrations_spotify_import_file_hint">Select a Spotify CSV playlist export. Metadata only; no password or token is requested.</string>
     <string name="integrations_spotify_import_heading">Spotify playlists</string>
     <string name="library_spotify_section">Spotify playlists</string>
+    <string name="home_spotify_section">Made for you on Spotify</string>
     <string name="integrations_spotify_import_action">Import as a local playlist</string>
     <string name="integrations_spotify_imported">Imported %1$d matched tracks to %2$s</string>
     <string name="integrations_spotify_privacy">Only playlist metadata is read. Matched tracks come from the active music catalogue; Spotify audio is never streamed or downloaded.</string>
