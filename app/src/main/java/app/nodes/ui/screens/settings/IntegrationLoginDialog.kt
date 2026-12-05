@@ -71,6 +71,8 @@ fun IntegrationLoginDialog(
     val currentSession by rememberUpdatedState(onWebSession)
     var status by remember(url) { mutableStateOf(PageStatus.LOADING) }
     var failure by remember(url) { mutableStateOf<String?>(null) }
+    var loadedUrl by remember(url) { mutableStateOf<String?>(null) }
+    var pageTitle by remember(url) { mutableStateOf<String?>(null) }
     var webView by remember(url) { mutableStateOf<WebView?>(null) }
 
     BackHandler {
@@ -139,6 +141,8 @@ fun IntegrationLoginDialog(
                                 override fun onPageFinished(view: WebView, url: String?) {
                                     super.onPageFinished(view, url)
                                     reportSession()
+                                    loadedUrl = url
+                                    pageTitle = view.title
                                     status = PageStatus.LOADED
                                 }
 
@@ -188,7 +192,10 @@ fun IntegrationLoginDialog(
 
             val banner = failure ?: when (status) {
                 PageStatus.LOADING -> stringResource(R.string.integrations_page_loading)
-                PageStatus.LOADED -> null
+                PageStatus.LOADED -> stringResource(
+                    R.string.integrations_page_loaded,
+                    pageTitle?.takeIf(String::isNotBlank) ?: loadedUrl.orEmpty().ifBlank { url },
+                )
                 PageStatus.NO_WEBVIEW -> stringResource(R.string.integrations_page_no_webview)
             }
             if (banner != null) {

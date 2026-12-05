@@ -28,6 +28,7 @@ object Routes {
     const val SETTINGS_DATA = "settings/data"
     const val SETTINGS_ABOUT = "settings/about"
     const val SETTINGS_INTEGRATIONS = "settings/integrations"
+    const val SETTINGS_INTEGRATIONS_LOGIN = "settings/integrations/login"
     const val DIAGNOSTICS = "diagnostics"
     const val LOGIN = "login"
 
