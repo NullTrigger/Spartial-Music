@@ -163,9 +163,9 @@ fun IntegrationLoginDialog(
                                     error: WebResourceResponse?,
                                 ) {
                                     // A blocked sign-in page answers 4xx with an empty body.
-                                    if (request?.isForMainFrame != true || (error?.statusCode ?: 0) < 400) return
-                                    failure = "${host.getString(R.string.integrations_page_failed)} " +
-                                        "(HTTP ${error.statusCode})"
+                                    val code = error?.statusCode ?: 0
+                                    if (request?.isForMainFrame != true || code < 400) return
+                                    failure = "${host.getString(R.string.integrations_page_failed)} (HTTP $code)"
                                 }
 
                                 override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
