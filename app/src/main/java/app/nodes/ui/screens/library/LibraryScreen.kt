@@ -172,6 +172,12 @@ fun LibraryScreen(
                         }
                     }
 
+                    if (query.isBlank()) {
+                        item(key = "spotify-rail") {
+                            SpotifyLibraryRail()
+                        }
+                    }
+
                     if (playlists.isEmpty()) {
                         item(key = "playlists-empty") {
                             EmptyState(
@@ -209,10 +215,6 @@ fun LibraryScreen(
                                     }
                                 }
                             }
-                        }
-
-                        item(key = "spotify-rail") {
-                            SpotifyLibraryRail()
                         }
 
                         item(key = "playlists-head") {
