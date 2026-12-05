@@ -8,6 +8,7 @@ package app.nodes.ui.screens.settings
 import android.annotation.SuppressLint
 import android.graphics.Color
 import android.os.Bundle
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
@@ -24,12 +25,15 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.lifecycle.lifecycleScope
 import app.nodes.R
 import app.nodes.core.integrations.IntegrationRedirect
 import app.nodes.core.integrations.IntegrationService
 import app.nodes.core.integrations.spotify.SpotifyApi
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Extras this activity reads. */
 const val LOGIN_EXTRA_URL = "app.nodes.integration.LOGIN_URL"
@@ -71,6 +75,8 @@ class IntegrationLoginActivity : ComponentActivity() {
 
     private var loginUrl: String = ""
     private var isSpotifyLogin: Boolean = false
+    private var failedPlayerRedirectCycles = 0
+    private var redirectCheckInProgress = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -184,10 +190,16 @@ class IntegrationLoginActivity : ComponentActivity() {
                     finish()
                     return true
                 }
-                // The session can appear the moment the login form is
-                // submitted, before any page finishes: check on every
-                // navigation, and close before the web player can load.
-                if (isSpotifyLogin) finishIfSessionCaptured()
+                if (isSpotifyLogin && uri.host.equals(SPOTIFY_PLAYER_HOST, ignoreCase = true)) {
+                    val hasSession = SpotifyApi.hasWebSessionCookie()
+                    Log.d(TAG, "Spotify player redirect; sp_dc present=$hasSession")
+                    if (finishIfSessionCaptured()) return true
+                    retryCaptureBeforeBlocking(view)
+                    return true
+                }
+                // The session can appear during another authentication
+                // navigation too; check before letting the next page load.
+                if (isSpotifyLogin && finishIfSessionCaptured()) return true
                 // Only the service's https pages load here; every other scheme is blocked.
                 return uri.scheme != "https"
             }
@@ -195,6 +207,7 @@ class IntegrationLoginActivity : ComponentActivity() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 statusLine.visibility = android.view.View.GONE
+                statusLine.setOnClickListener(null)
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
@@ -252,14 +265,54 @@ class IntegrationLoginActivity : ComponentActivity() {
      * closing before the web player loads is what keeps its "Playback
      * disabled" DRM screen from ever being seen.
      */
-    private fun finishIfSessionCaptured() {
-        if (isSpotifyLogin && SpotifyApi.hasWebSessionCookie()) {
-            // Persist the cookie before the caller reads it: right after a
-            // Google verification flow the value can otherwise still be
-            // in-memory only when the next activity reads it.
-            runCatching { CookieManager.getInstance().flush() }
-            setResult(RESULT_OK)
-            finish()
+    private fun finishIfSessionCaptured(): Boolean {
+        if (!isSpotifyLogin || !SpotifyApi.hasWebSessionCookie()) return false
+        // Persist the cookie before the caller reads it: right after a Google
+        // verification flow the value can otherwise still be in-memory only.
+        runCatching { CookieManager.getInstance().flush() }
+        setResult(RESULT_OK)
+        finish()
+        return true
+    }
+
+    /**
+     * The login page may redirect to the player before its cookie becomes
+     * visible to CookieManager. Keep that player navigation blocked while
+     * checking three times total, 300 ms apart, then reload the login page once. A
+     * second failed redirect cycle stops automatic reloads and offers a
+     * tappable manual retry instead.
+     */
+    private fun retryCaptureBeforeBlocking(view: WebView) {
+        if (redirectCheckInProgress) return
+        redirectCheckInProgress = true
+        lifecycleScope.launch {
+            // The immediate check ran in shouldOverrideUrlLoading, so two
+            // delayed checks make three attempts total.
+            repeat(COOKIE_RETRY_ATTEMPTS - 1) {
+                delay(COOKIE_RETRY_DELAY_MS)
+                if (finishIfSessionCaptured()) {
+                    redirectCheckInProgress = false
+                    return@launch
+                }
+            }
+            redirectCheckInProgress = false
+            failedPlayerRedirectCycles++
+            if (failedPlayerRedirectCycles < MAX_FAILED_REDIRECT_CYCLES) {
+                view.loadUrl(SpotifyApi.WEB_LOGIN)
+            } else {
+                showSessionRetryMessage()
+            }
+        }
+    }
+
+    private fun showSessionRetryMessage() {
+        statusLine.text = getString(R.string.integrations_spotify_session_retry)
+        statusLine.visibility = android.view.View.VISIBLE
+        statusLine.setOnClickListener {
+            failedPlayerRedirectCycles = 0
+            statusLine.visibility = android.view.View.GONE
+            statusLine.setOnClickListener(null)
+            webView?.loadUrl(SpotifyApi.WEB_LOGIN)
         }
     }
 
@@ -275,6 +328,11 @@ class IntegrationLoginActivity : ComponentActivity() {
      * that as a lesser browser and answer with a page that never paints.
      */
     private companion object {
+        const val TAG = "IntegrationLogin"
+        const val SPOTIFY_PLAYER_HOST = "open.spotify.com"
+        const val COOKIE_RETRY_ATTEMPTS = 3
+        const val COOKIE_RETRY_DELAY_MS = 300L
+        const val MAX_FAILED_REDIRECT_CYCLES = 2
         const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
