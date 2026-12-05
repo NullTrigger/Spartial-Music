@@ -80,6 +80,7 @@ fun IntegrationsSettingsScreen(
         }
     }
     var showLastFmPassword by remember { mutableStateOf(false) }
+    var showSpotifyPaste by remember { mutableStateOf(false) }
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
@@ -160,6 +161,12 @@ fun IntegrationsSettingsScreen(
                         icon = Icons.Rounded.MusicNote,
                         onClick = viewModel::connectSpotify,
                     )
+                    SettingsDivider()
+                    SettingsValueRow(
+                        title = stringResource(R.string.integrations_spotify_paste),
+                        subtitle = stringResource(R.string.integrations_spotify_paste_hint),
+                        onClick = { showSpotifyPaste = true },
+                    )
                     SettingsValueRow(
                         title = stringResource(R.string.integrations_spotify_import_file),
                         subtitle = stringResource(R.string.integrations_spotify_import_file_hint),
@@ -205,6 +212,14 @@ fun IntegrationsSettingsScreen(
             viewModel.connectLastFmPassword(username, password)
         },
     )
+
+    if (showSpotifyPaste) SpotifyPasteDialog(
+        onDismiss = { showSpotifyPaste = false },
+        onConnect = { value ->
+            showSpotifyPaste = false
+            viewModel.connectSpotifySession(value)
+        },
+    )
 }
 
 /**
@@ -243,6 +258,49 @@ private fun LastFmPasswordDialog(
         confirmButton = {
             TextButton(onClick = { onSignIn(username, password) }) {
                 Text(stringResource(R.string.integrations_lastfm_password_submit))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.integrations_cancel)) }
+        },
+    )
+}
+
+/**
+ * The paste route for the Spotify web session, the fallback Glossy keeps for
+ * devices where the sign-in page will not paint. The value is validated by
+ * minting a real token with it before the account is marked connected.
+ */
+@Composable
+private fun SpotifyPasteDialog(
+    onDismiss: () -> Unit,
+    onConnect: (String) -> Unit,
+) {
+    var value by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.integrations_spotify_paste_title)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.integrations_spotify_paste_howto),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SpartialGreyDim,
+                )
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.integrations_spotify_paste_field)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = value.trim().length > 20, onClick = { onConnect(value) }) {
+                Text(stringResource(R.string.integrations_spotify_paste_submit))
             }
         },
         dismissButton = {

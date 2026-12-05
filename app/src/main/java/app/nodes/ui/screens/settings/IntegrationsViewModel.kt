@@ -143,6 +143,34 @@ class IntegrationsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The paste route, for devices where the sign-in page will not paint: a
+     * hand-copied `sp_dc` value, validated by minting a real token with it
+     * before the account is marked connected. Nothing is logged.
+     */
+    fun connectSpotifySession(value: String) {
+        viewModelScope.launch {
+            val trimmed = value.trim()
+            if (trimmed.length < 20) {
+                _state.update { it.copy(error = "That does not look like a Spotify session value.") }
+                return@launch
+            }
+            _state.update { it.copy(busy = true, error = null) }
+            val account = if (spotify.storeSession(trimmed)) spotify.accountName() else null
+            if (account == null) {
+                spotify.disconnect()
+                prefs.disconnectSpotify()
+                _state.update {
+                    it.copy(busy = false, spotifyConnected = false, error = "Spotify rejected that session value. Check it and try again.")
+                }
+                return@launch
+            }
+            prefs.setSpotifyConnected(account)
+            _state.update { it.copy(busy = false, spotifyConnected = true) }
+            loadPlaylists()
+        }
+    }
+
     fun connectLastFm() {
         if (!lastFm.isConfigured) {
             _state.update { it.copy(error = "Last.fm API credentials are not configured in this build.") }

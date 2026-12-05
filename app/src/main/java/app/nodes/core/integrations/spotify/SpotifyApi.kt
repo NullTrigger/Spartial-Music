@@ -77,6 +77,15 @@ class SpotifyApi @Inject constructor(
         }
     }
 
+    /**
+     * Stores a hand-pasted `sp_dc` session value instead of one captured from
+     * the sign-in page, for devices where that page will not paint. The caller
+     * validates by minting a token with it before marking the account
+     * connected.
+     */
+    fun storeSession(value: String): Boolean =
+        vault.save(IntegrationService.SPOTIFY, "web_session", value.trim())
+
     /** Fully follows Spotify pagination; limits are clamped to service-supported values. */
     suspend fun playlists(): Result<List<SpotifyPlaylist>> {
         if (!isConnected()) return Result.failure(IllegalStateException("not_connected"))

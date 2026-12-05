@@ -716,6 +716,12 @@
     <string name="integrations_spotify_load_playlists">Choose a playlist to import</string>
     <string name="integrations_spotify_import_file">Import a Spotify playlist file</string>
     <string name="integrations_spotify_import_file_hint">Select a Spotify CSV playlist export. Metadata only; no password or token is requested.</string>
+    <string name="integrations_spotify_paste">Paste a Spotify session instead</string>
+    <string name="integrations_spotify_paste_hint">For devices where the sign-in page will not open: paste the sp_dc session value from a browser signed in to open.spotify.com.</string>
+    <string name="integrations_spotify_paste_title">Paste a Spotify session</string>
+    <string name="integrations_spotify_paste_howto">On a desktop browser signed in to open.spotify.com: open Developer tools → Application → Cookies → open.spotify.com and copy the sp_dc value. It is kept encrypted here, never logged, and Disconnect deletes it.</string>
+    <string name="integrations_spotify_paste_field">sp_dc session value</string>
+    <string name="integrations_spotify_paste_submit">Connect</string>
     <string name="integrations_spotify_import_heading">Spotify playlists</string>
     <string name="library_spotify_section">Spotify playlists</string>
     <string name="home_spotify_section">Made for you on Spotify</string>
