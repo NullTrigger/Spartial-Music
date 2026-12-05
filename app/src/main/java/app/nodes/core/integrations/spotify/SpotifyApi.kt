@@ -9,18 +9,24 @@ import android.net.Uri
 import android.webkit.CookieManager
 import app.nodes.core.integrations.IntegrationService
 import app.nodes.core.integrations.IntegrationVault
+import app.nodes.core.model.Track
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Spotify playlists through the listener's own Spotify web session.
@@ -30,9 +36,10 @@ import okhttp3.Request
  * cookie that page sets is kept in [IntegrationVault] and exchanged for the
  * short-lived token the web player mints for itself, so no Spotify app
  * registration or Client ID is needed. This path is unofficial, outside the
- * Spotify Web API terms, and can break at any time. Only playlist metadata is
- * read: no audio is streamed, downloaded or re-encoded, and no value read from
- * the vault is ever logged.
+ * Spotify Web API terms, and can break at any time. The app reads account and
+ * playlist metadata; the opt-in Canvas path searches track metadata and streams
+ * only the matched cover video. No audio is streamed, downloaded or re-encoded,
+ * and no value read from the vault is ever logged.
  */
 @Singleton
 class SpotifyApi @Inject constructor(
@@ -47,6 +54,17 @@ class SpotifyApi @Inject constructor(
     @Volatile
     private var cachedTokenExpiry: Long = 0L
 
+    @Volatile
+    private var cachedClientId: String? = null
+
+    @Volatile
+    private var cachedCanvasClientToken: String? = null
+
+    @Volatile
+    private var cachedCanvasClientTokenExpiry: Long = 0L
+
+    private val canvasDeviceId = UUID.randomUUID().toString()
+
     /** True once a web session cookie is stored for this listener. */
     fun isConnected(): Boolean = vault.read(IntegrationService.SPOTIFY, "web_session") != null
 
@@ -55,6 +73,7 @@ class SpotifyApi @Inject constructor(
     /** Stores the session cookie set by the in-app sign-in page. Call from the main thread. */
     fun captureWebSession(): Boolean {
         val value = sessionCookie() ?: return false
+        if (vault.read(IntegrationService.SPOTIFY, "web_session") != value) clearTokenCache()
         return vault.save(IntegrationService.SPOTIFY, "web_session", value)
     }
 
@@ -66,8 +85,7 @@ class SpotifyApi @Inject constructor(
                 flush()
             }
         }
-        cachedToken = null
-        cachedTokenExpiry = 0L
+        clearTokenCache()
         return vault.clearService(IntegrationService.SPOTIFY)
     }
 
@@ -83,8 +101,11 @@ class SpotifyApi @Inject constructor(
      * validates by minting a token with it before marking the account
      * connected.
      */
-    fun storeSession(value: String): Boolean =
-        vault.save(IntegrationService.SPOTIFY, "web_session", value.trim())
+    fun storeSession(value: String): Boolean {
+        val trimmed = value.trim()
+        if (vault.read(IntegrationService.SPOTIFY, "web_session") != trimmed) clearTokenCache()
+        return vault.save(IntegrationService.SPOTIFY, "web_session", trimmed)
+    }
 
     /** Fully follows Spotify pagination; limits are clamped to service-supported values. */
     suspend fun playlists(): Result<List<SpotifyPlaylist>> {
@@ -108,6 +129,78 @@ class SpotifyApi @Inject constructor(
         }
         result
     } }
+    }
+
+    /**
+     * Search metadata only; the strict matcher decides whether a result is
+     * confidently the same recording before any Canvas lookup is attempted.
+     */
+    internal suspend fun searchCanvasCandidates(track: Track): List<SpotifyCanvasCandidate> {
+        if (!isConnected()) return emptyList()
+        val query = Uri.encode("${track.title} ${track.artist}")
+        val root = apiObject("/v1/search?q=$query&type=track&limit=20") ?: return emptyList()
+        return root["tracks"]?.jsonObject?.get("items")?.jsonArray.orEmpty().mapNotNull { value ->
+            runCatching {
+                val item = value.jsonObject
+                val id = item.text("id")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+                val title = item.text("name") ?: return@mapNotNull null
+                val artists = item["artists"]?.jsonArray?.mapNotNull { artist ->
+                    runCatching { artist.jsonObject.text("name") }.getOrNull()
+                }.orEmpty()
+                if (artists.isEmpty()) return@mapNotNull null
+                SpotifyCanvasCandidate(
+                    id = id,
+                    title = title,
+                    artists = artists,
+                    album = item["album"]?.jsonObject?.text("name"),
+                    durationMs = item.long("duration_ms") ?: 0L,
+                )
+            }.getOrNull()
+        }
+    }
+
+    /** Retrieves a Canvas only after the caller has established a confident track match. */
+    internal suspend fun canvasUrl(trackId: String): String? {
+        if (!isConnected() || trackId.isBlank()) return null
+        val accessToken = accessToken() ?: return null
+        val clientId = cachedClientId?.takeIf(String::isNotBlank) ?: return null
+        val clientToken = canvasClientToken(clientId) ?: return null
+        val requestBody = buildJsonObject {
+            put("operationName", CANVAS_OPERATION)
+            put("variables", buildJsonObject { put("trackUri", "spotify:track:$trackId") })
+            put("extensions", buildJsonObject {
+                put("persistedQuery", buildJsonObject {
+                    put("version", 1)
+                    put("sha256Hash", CANVAS_QUERY_HASH)
+                })
+            })
+        }.toString().toRequestBody(JSON_MEDIA_TYPE)
+        val request = Request.Builder()
+            .url(PATHFINDER_URL)
+            .post(requestBody)
+            .header("Authorization", "Bearer $accessToken")
+            .header("client-token", clientToken)
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json")
+            .header("Origin", "https://open.spotify.com")
+            .header("Referer", "https://open.spotify.com/")
+            .header("User-Agent", USER_AGENT)
+            .build()
+
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                http.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val root = json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject
+                    val url = root["data"]?.jsonObject
+                        ?.get("trackUnion")?.jsonObject
+                        ?.get("canvas")?.jsonObject
+                        ?.text("url")
+                        ?: return@use null
+                    allowedCanvasUrl(url)
+                }
+            }.getOrNull()
+        }
     }
 
     /** February 2026 playlist API response shape: `items[].item`. */
@@ -154,6 +247,7 @@ class SpotifyApi @Inject constructor(
         // A rejected token is often just stale: mint a fresh one and try once more.
         cachedToken = null
         cachedTokenExpiry = 0L
+        cachedClientId = null
         accessToken()?.let { request(it) }
     }
 
@@ -173,11 +267,75 @@ class SpotifyApi @Inject constructor(
                 val root = runCatching { json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject }
                     .getOrNull() ?: return@use null
                 val token = root.text("accessToken")?.takeIf(String::isNotBlank) ?: return@use null
+                val clientId = root.text("clientId")
+                if (clientId != null && clientId != cachedClientId) {
+                    cachedCanvasClientToken = null
+                    cachedCanvasClientTokenExpiry = 0L
+                }
+                cachedClientId = clientId
                 cachedToken = token
                 cachedTokenExpiry = root.long("accessTokenExpirationTimestampMs") ?: (now + 3_600_000L)
                 token
             }
         }.getOrNull()
+    }
+
+    private suspend fun canvasClientToken(clientId: String): String? = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        cachedCanvasClientToken?.takeIf { cachedCanvasClientTokenExpiry > now + 60_000L }
+            ?.let { return@withContext it }
+        val body = buildJsonObject {
+            put("client_data", buildJsonObject {
+                put("client_version", CANVAS_CLIENT_VERSION)
+                put("client_id", clientId)
+                put("js_sdk_data", buildJsonObject {
+                    put("device_brand", "unknown")
+                    put("device_model", "unknown")
+                    put("os", "android")
+                    put("os_version", "unknown")
+                    put("device_id", canvasDeviceId)
+                    put("device_type", "smartphone")
+                })
+            })
+        }.toString().toRequestBody(JSON_MEDIA_TYPE)
+        val request = Request.Builder()
+            .url(CLIENT_TOKEN_URL)
+            .post(body)
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json")
+            .header("Origin", "https://open.spotify.com")
+            .header("Referer", "https://open.spotify.com/")
+            .header("User-Agent", USER_AGENT)
+            .build()
+        runCatching {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val grantedToken = json.parseToJsonElement(response.body?.string().orEmpty())
+                    .jsonObject["granted_token"]?.jsonObject ?: return@use null
+                val token = grantedToken.text("token")?.takeIf(String::isNotBlank)
+                    ?: return@use null
+                val expiresInSeconds = grantedToken.long("expires_after_seconds") ?: 3_600L
+                cachedCanvasClientToken = token
+                cachedCanvasClientTokenExpiry = now + expiresInSeconds.coerceAtLeast(60L) * 1_000L
+                token
+            }
+        }.getOrNull()
+    }
+
+    private fun allowedCanvasUrl(value: String): String? = runCatching {
+        val uri = Uri.parse(value)
+        val host = uri.host?.lowercase().orEmpty()
+        require(uri.scheme == "https" && uri.userInfo == null)
+        require(host == "scdn.co" || host.endsWith(".scdn.co"))
+        uri.toString()
+    }.getOrNull()
+
+    private fun clearTokenCache() {
+        cachedToken = null
+        cachedTokenExpiry = 0L
+        cachedClientId = null
+        cachedCanvasClientToken = null
+        cachedCanvasClientTokenExpiry = 0L
     }
 
     private fun JsonObject.text(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
@@ -191,6 +349,14 @@ class SpotifyApi @Inject constructor(
         private const val COOKIE_URL_ACCOUNTS = "https://accounts.spotify.com"
         private const val TOKEN_URL =
             "https://open.spotify.com/get_access_token?reason=transport&productType=web_player"
+        private const val CLIENT_TOKEN_URL = "https://clienttoken.spotify.com/v1/clienttoken"
+        private const val PATHFINDER_URL = "https://api-partner.spotify.com/pathfinder/v2/query"
+        private const val CANVAS_OPERATION = "canvas"
+        // Spotify rotates persisted-query hashes as the web player is deployed.
+        private const val CANVAS_QUERY_HASH =
+            "575138ab27cd5c1b3e54da54d0a7cc8d85485402de26340c2145f0f6bb5e7a9f"
+        private const val CANVAS_CLIENT_VERSION = "1.2.91.72.g5337566e"
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
 

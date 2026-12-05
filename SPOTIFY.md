@@ -28,8 +28,10 @@ off.
   registered or shipped, so no developer-account allow-list is involved. The
   flow is modelled on [BeatWave](https://github.com/vortexapps67/BeatWave)
   (GPL-3.0), credited in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-- Read: `/v1/me`, `/v1/me/playlists`, `/v1/playlists/{id}/items` - playlist
-  metadata only.
+- Read: `/v1/me`, `/v1/me/playlists`, `/v1/playlists/{id}/items` for account and
+  playlist metadata. When Canvas is enabled, `/v1/search` receives the current
+  track title and artist; a confident match may trigger the unofficial
+  Pathfinder Canvas lookup described below.
 - Write: nothing.
 - Playback: Spotify gives no audio to third-party apps, so each track is matched
   to YouTube Music by title, artist and duration and played there. A track that
@@ -44,41 +46,37 @@ off.
 
 Canvas is the looping video behind a track in Spotify's phone app. **There is no
 public API for it**, and Spotify's terms do not promise one. The maintainer has
-allowed one narrow exception to the rule in `AnimatedCover.kt` that forbids
-private endpoints and another service's cookies; it is recorded in this file
-and disclosed in [PRIVACY.md](PRIVACY.md).
+allowed this narrow, unofficial lookup using the listener's own Spotify web
+session. It is disclosed here and in [PRIVACY.md](PRIVACY.md).
 
-How it works, and why it is isolated in
-`core/integrations/spotify/SpotifyCanvas.kt`:
+The implementation is in `core/cover/SpotifyCanvasCoverProvider.kt`,
+`core/integrations/spotify/SpotifyCanvasMatcher.kt`, and
+`core/integrations/spotify/SpotifyApi.kt`:
 
-1. On the Integrations screen the listener signs in on Spotify's own web page
-   inside the app - the same web session that reads playlists. Only the `sp_dc`
-   cookie is read, and it is stored encrypted.
-   The page is offered a normal Chrome user agent, third-party cookies and an
-   uncached load, because Spotify's sign-in host answers an embedded WebView
-   differently, and the sheet is drawn in the app's own window rather than a
-   dialog window, which some devices never paint. It loads the same
-   `accounts.spotify.com/login?continue=...open.spotify.com/` URL the reference
-   player uses. If it
-   still cannot render - no WebView package, or a captcha that will not load -
-   the same dialog takes the `sp_dc` value by hand instead, which is the fallback
-   BitChord uses; it never asks the app to sign in on the listener's behalf.
-2. An offscreen WebView loads `open.spotify.com` with that cookie and hooks the
-   page's own `/api/token` response. The token is the player's, not a forged
-   one - a signed request is reported to answer 200 with a token that every
-   endpoint then rejects with 429, so forging is not attempted.
-3. The track is looked up through `api.spotify.com/v1/search` with that token and
-   a client token minted from `clienttoken.spotify.com`, then the canvas video
-   URL is read from the `canvaz-cache` response.
-4. The result is an `AnimatedCover` like any other, so it flows through
-   `CoverResolver` and obeys the same animated-cover setting.
+1. The listener signs in on Spotify's own page inside the app. Only the `sp_dc`
+   cookie is kept, encrypted; the manual paste route remains available if the
+   WebView cannot render. The app exchanges the cookie with Spotify's web-player
+   token endpoint. It never sees or stores the Spotify password.
+2. With **Animated covers** enabled, the app sends the track title and artist to
+   Spotify's `/v1/search` endpoint. A conservative matcher requires an exact
+   normalized title and primary-artist match, uses album and duration as
+   confidence checks, and rejects ambiguous candidates. A mismatch or uncertain
+   result leaves the static artwork in place.
+3. Only after a confident match, the app requests the Canvas URL from Spotify's
+   unofficial Pathfinder GraphQL endpoint, using a client token minted by
+   `clienttoken.spotify.com`. URLs are accepted only from HTTPS `*.scdn.co`
+   hosts. The video is streamed to Media3 for playback; it is not downloaded or
+   cached by the app.
+4. The result uses the existing **Animated covers** preference in Reel and Now
+   Playing. It is muted, released when the screen is hidden, and suppressed on
+   metered networks unless the listener has enabled mobile data for animated
+   covers. Reduced motion and playback errors fall back to static artwork.
 
-If any step fails the answer is simply "no canvas". Last.fm, playlists and
-Discord share no code with this path and cannot be affected by it. Forget the
-session on the same screen to delete the cookie; the app then stops asking.
-
-The lookup is modelled on [BitChord](https://github.com/kushagrasinghx/BitChord)
-(GPL-3.0), credited in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+Spotify can change the token flow or rotate the persisted-query hash at any
+time. If any step fails, the answer is simply "no Canvas"; music playback and
+static artwork continue normally. Disconnecting Spotify deletes the stored
+session and stops future lookups. The implementation is informed by the
+Pathfinder reference in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## Discord
 
@@ -91,9 +89,10 @@ Presence stops when playback stops; the switch in Settings removes it entirely.
 
 ## Building with them
 
-All four keys are optional. With none of them set the app behaves exactly as
-before: the Integrations screen says "Not configured in this build" and no
-provider is registered for Canvas. See `local.properties.example`.
+Last.fm and Discord credentials are optional build configuration; Spotify
+Canvas requires a connected Spotify web session and the existing Animated
+covers preference. Without those, the app behaves as before and shows static
+artwork. See `local.properties.example`.
 
 ## Disclaimers
 

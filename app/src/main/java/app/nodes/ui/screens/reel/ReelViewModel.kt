@@ -19,6 +19,8 @@ import app.nodes.core.data.FollowRepository
 import app.nodes.core.data.LibraryRepository
 import app.nodes.core.data.SearchHistoryRepository
 import app.nodes.core.data.SettingsRepository
+import app.nodes.core.crash.AppLogger
+import app.nodes.core.integrations.IntegrationPreferences
 import app.nodes.core.data.db.PendingLikeDao
 import app.nodes.core.data.db.PendingLikeEntity
 import app.nodes.core.model.SourceId
@@ -29,10 +31,13 @@ import app.nodes.playback.PlaybackController
 import app.nodes.playback.PlayerUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -66,6 +71,7 @@ class ReelViewModel @Inject constructor(
     private val searchHistory: SearchHistoryRepository,
     private val follows: FollowRepository,
     private val settings: SettingsRepository,
+    private val integrationPreferences: IntegrationPreferences,
     private val registry: SourceRegistry,
     private val covers: CoverResolver,
     private val userLoops: UserLoopStore,
@@ -83,13 +89,26 @@ class ReelViewModel @Inject constructor(
 
     /** Tracks whose cover video failed this session: no retry loop. */
     private val coverFailures = HashSet<String>()
+    private val networkMetered = MutableStateFlow(isNetworkMetered())
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var coverJob: Job? = null
 
     private var extending = false
 
     init {
+        observeNetworkMetering()
+        viewModelScope.launch {
+            networkMetered.distinctUntilChanged().collect { refreshForCurrent() }
+        }
         viewModelScope.launch {
             val current = settings.current()
             _state.update { it.copy(allowAnimated = current.animatedCovers) }
+        }
+        viewModelScope.launch {
+            integrationPreferences.flow
+                .map { it.spotifyConnected to it.spotifyAccountName }
+                .distinctUntilChanged()
+                .collect { refreshForCurrent() }
         }
         retryPendingLikes()
     }
@@ -112,26 +131,54 @@ class ReelViewModel @Inject constructor(
     fun skipPrevious() = player.previous()
 
     private fun refreshForCurrent() {
-        val current = playerState.value.current ?: return
-        viewModelScope.launch {
+        val current = playerState.value.current
+        if (current == null) {
+            coverJob?.cancel()
+            _state.update { it.copy(cover = null, savedInPlaylist = false) }
+            return
+        }
+        coverJob?.cancel()
+        coverJob = viewModelScope.launch {
             val settingsNow = settings.current()
-            var cover = if (current.id in coverFailures) {
+            val metered = networkMetered.value
+            var cover = if (!settingsNow.animatedCovers || current.id in coverFailures) {
                 null
             } else {
-                runCatching { covers.find(current) }.getOrNull()
+                try {
+                    covers.find(
+                        current,
+                        allowRemote = settingsNow.animatedCoversOnMobile || !metered,
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
             }
-            // Remote loops wait for Wi-Fi unless the user allowed mobile data.
+            // Remote covers stop being shown on metered networks unless allowed.
             if (cover != null && !cover.isLocalFile &&
-                settingsNow.animatedCoversOnMobile == false && isNetworkMetered()
+                !settingsNow.animatedCoversOnMobile && networkMetered.value
             ) {
                 cover = null
             }
             val savedId = settingsNow.savedPlaylistId
-            val inSaved = savedId != null && runCatching {
-                library.playlistDetail(savedId)?.tracks?.any { it.id == current.id } == true
-            }.getOrDefault(false)
+            val inSaved = if (savedId == null) {
+                false
+            } else {
+                try {
+                    library.playlistDetail(savedId)?.tracks?.any { it.id == current.id } == true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+            }
             _state.update {
-                it.copy(cover = cover, savedInPlaylist = inSaved, allowAnimated = settingsNow.animatedCovers)
+                if (playerState.value.current?.id != current.id) it else it.copy(
+                    cover = cover,
+                    savedInPlaylist = inSaved,
+                    allowAnimated = settingsNow.animatedCovers,
+                )
             }
         }
         // Two or fewer upcoming: fetch the next batch now, in the background.
@@ -140,10 +187,47 @@ class ReelViewModel @Inject constructor(
 
     private fun isNetworkMetered(): Boolean {
         val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return false
-        val network = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(network) ?: return false
+            ?: return true
+        val network = cm.activeNetwork ?: return true
+        val caps = cm.getNetworkCapabilities(network) ?: return true
         return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+
+    private fun observeNetworkMetering() {
+        val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                networkMetered.value = isNetworkMetered()
+            }
+
+            override fun onCapabilitiesChanged(
+                network: android.net.Network,
+                networkCapabilities: NetworkCapabilities,
+            ) {
+                networkMetered.value = !networkCapabilities.hasCapability(
+                    NetworkCapabilities.NET_CAPABILITY_NOT_METERED,
+                )
+            }
+
+            override fun onLost(network: android.net.Network) {
+                networkMetered.value = isNetworkMetered()
+            }
+        }
+        try {
+            manager.registerDefaultNetworkCallback(callback)
+            networkCallback = callback
+        } catch (error: Exception) {
+            AppLogger.w("Reel", "Observing network metering failed", error)
+        }
+    }
+
+    override fun onCleared() {
+        networkCallback?.let { callback ->
+            val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            runCatching { manager?.unregisterNetworkCallback(callback) }
+        }
+        super.onCleared()
     }
 
     // ------------------------------------------------------------------- feed
@@ -443,22 +527,26 @@ class ReelViewModel @Inject constructor(
 
     /** The user picked a loop file for [track]: adopt it immediately. */
     fun setCoverFile(track: Track, uri: Uri) {
+        coverJob?.cancel()
         viewModelScope.launch {
             if (userLoops.setCover(track.id, uri)) {
                 covers.invalidate(track.id)
                 coverFailures.remove(track.id)
-                _state.update {
-                    it.copy(cover = runCatching { covers.find(track) }.getOrNull())
+                if (playerState.value.current?.id == track.id) {
+                    refreshForCurrent()
                 }
             }
         }
     }
 
     fun removeCover(track: Track) {
+        coverJob?.cancel()
         viewModelScope.launch {
             userLoops.removeCover(track.id)
             covers.invalidate(track.id)
-            _state.update { it.copy(cover = null) }
+            if (playerState.value.current?.id == track.id) {
+                refreshForCurrent()
+            }
         }
     }
 
@@ -473,6 +561,7 @@ class ReelViewModel @Inject constructor(
         viewModelScope.launch {
             val current = settings.current()
             _state.update { it.copy(allowAnimated = current.animatedCovers) }
+            refreshForCurrent()
         }
     }
 

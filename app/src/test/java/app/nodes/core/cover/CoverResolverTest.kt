@@ -39,6 +39,37 @@ class CoverResolverTest {
     }
 
     @Test
+    fun `metered lookup allows a local loop without querying remote providers`() = runTest {
+        val user = FakeProvider(CoverProviderIds.USER_LOOP) {
+            AnimatedCover("/loop.mp4", CoverProviderIds.USER_LOOP, isLocalFile = true)
+        }
+        val canvas = FakeProvider(CoverProviderIds.SPOTIFY_CANVAS) { cover("https://canvas", it.id) }
+        val resolver = CoverResolver(linkedSetOf(canvas, user))
+
+        val found = resolver.find(
+            Track(id = "metered-track", title = "Signal", artist = "A"),
+            allowRemote = false,
+        )
+
+        assertEquals("/loop.mp4", found?.url)
+        assertEquals(0, canvas.calls)
+    }
+
+    @Test
+    fun `metered lookup skips remote providers when no local loop exists`() = runTest {
+        val canvas = FakeProvider(CoverProviderIds.SPOTIFY_CANVAS) { cover("https://canvas", it.id) }
+        val resolver = CoverResolver(setOf(canvas))
+
+        assertNull(
+            resolver.find(
+                Track(id = "metered-track", title = "Signal", artist = "A"),
+                allowRemote = false,
+            ),
+        )
+        assertEquals(0, canvas.calls)
+    }
+
+    @Test
     fun `null when every provider misses`() = runTest {
         val resolver = CoverResolver(
             setOf(

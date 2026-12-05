@@ -8,6 +8,7 @@ package app.nodes.ui.screens.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.nodes.BuildConfig
+import app.nodes.core.cover.CoverResolver
 import app.nodes.core.data.LibraryRepository
 import app.nodes.core.integrations.IntegrationCallback
 import app.nodes.core.integrations.IntegrationPreferences
@@ -53,6 +54,7 @@ class IntegrationsViewModel @Inject constructor(
     private val redirect: IntegrationRedirect,
     private val lastFm: LastFmClient,
     private val spotify: SpotifyApi,
+    private val covers: CoverResolver,
     private val library: LibraryRepository,
     private val sources: SourceRegistry,
 ) : ViewModel() {
@@ -147,6 +149,7 @@ class IntegrationsViewModel @Inject constructor(
                 }
                 return@launch
             }
+            covers.invalidateAll()
             prefs.setSpotifyConnected(name)
             _state.update { it.copy(busy = false, spotifyConnected = true) }
             loadPlaylists()
@@ -169,12 +172,14 @@ class IntegrationsViewModel @Inject constructor(
             val account = if (spotify.storeSession(trimmed)) spotify.accountName() else null
             if (account == null) {
                 spotify.disconnect()
+                covers.invalidateAll()
                 prefs.disconnectSpotify()
                 _state.update {
                     it.copy(busy = false, spotifyConnected = false, error = "Spotify rejected that session value. Check it and try again.")
                 }
                 return@launch
             }
+            covers.invalidateAll()
             prefs.setSpotifyConnected(account)
             _state.update { it.copy(busy = false, spotifyConnected = true) }
             loadPlaylists()
@@ -246,6 +251,7 @@ class IntegrationsViewModel @Inject constructor(
 
     fun disconnectSpotify() = viewModelScope.launch {
         spotify.disconnect()
+        covers.invalidateAll()
         prefs.disconnectSpotify()
         _state.update { it.copy(playlists = emptyList(), spotifyConnected = false) }
     }

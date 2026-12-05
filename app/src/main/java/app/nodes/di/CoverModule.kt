@@ -6,6 +6,7 @@
 package app.nodes.di
 
 import app.nodes.core.cover.AnimatedCoverProvider
+import app.nodes.core.cover.SpotifyCanvasCoverProvider
 import app.nodes.core.cover.UserLoopProvider
 import app.nodes.core.cover.YouTubeMusicCoverProvider
 import dagger.Module
@@ -22,4 +23,7 @@ object CoverModule {
 
     @Provides @IntoSet
     fun youTubeMusicCoverProvider(provider: YouTubeMusicCoverProvider): AnimatedCoverProvider = provider
+
+    @Provides @IntoSet
+    fun spotifyCanvasCoverProvider(provider: SpotifyCanvasCoverProvider): AnimatedCoverProvider = provider
 }

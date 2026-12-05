@@ -6,6 +6,7 @@
 package app.nodes.core.cover
 
 import app.nodes.core.model.Track
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.jvm.JvmSuppressWildcards
@@ -25,8 +26,9 @@ class CoverResolver @Inject constructor(
     private val ordered: List<AnimatedCoverProvider> = providers.sortedBy { provider ->
         when (provider.id) {
             CoverProviderIds.USER_LOOP -> 0
-            CoverProviderIds.YOUTUBE_MUSIC -> 1
-            else -> 2
+            CoverProviderIds.SPOTIFY_CANVAS -> 1
+            CoverProviderIds.YOUTUBE_MUSIC -> 2
+            else -> 3
         }
     }
 
@@ -34,14 +36,39 @@ class CoverResolver @Inject constructor(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AnimatedCover?>) = size > 50
     }
 
-    suspend fun find(track: Track): AnimatedCover? {
+    suspend fun find(track: Track, allowRemote: Boolean = true): AnimatedCover? {
+        if (!allowRemote) {
+            val cached = synchronized(cache) {
+                if (cache.containsKey(track.id)) cache[track.id] else null
+            }
+            if (cached != null || synchronized(cache) { cache.containsKey(track.id) }) {
+                return cached?.takeIf { it.isLocalFile }
+            }
+            val localProvider = ordered.firstOrNull { it.id == CoverProviderIds.USER_LOOP } ?: return null
+            return try {
+                localProvider.find(track)?.takeIf { it.isLocalFile }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
         synchronized(cache) { if (cache.containsKey(track.id)) return cache[track.id] }
         val result = ordered.firstNotNullOfOrNull { provider ->
-            runCatching { provider.find(track) }.getOrNull()
+            try {
+                provider.find(track)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
         }
         synchronized(cache) { cache[track.id] = result }
         return result
     }
 
     fun invalidate(trackId: String) { synchronized(cache) { cache.remove(trackId) } }
+
+    /** Drop cached misses and hits when an integration session changes. */
+    fun invalidateAll() { synchronized(cache) { cache.clear() } }
 }

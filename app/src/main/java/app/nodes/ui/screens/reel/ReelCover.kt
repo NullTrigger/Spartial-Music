@@ -14,12 +14,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,13 +29,10 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import app.nodes.core.cover.AnimatedCover
 import app.nodes.core.model.Track
+import app.nodes.ui.components.AnimatedCoverVideoLayer
 import app.nodes.ui.components.Artwork
 import app.nodes.ui.theme.SpartialBlack
 import app.nodes.ui.theme.rememberArtworkTint
@@ -77,14 +71,9 @@ fun ReelCover(
     // One failure is remembered for this track for the session: no retry
     // loop, the generated cover simply stays.
     var failed by remember(track.id) { mutableStateOf(false) }
-    var firstFrame by remember(track.id) { mutableStateOf(false) }
-    var foreground by remember { mutableStateOf(true) }
-
     val showVideo = cover != null && allowAnimated && !reduceMotion && !failed
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val maxPixels = (constraints.maxWidth * constraints.maxHeight).toInt()
-
+    Box(modifier.fillMaxSize()) {
         // Base layer.
         if (track.artworkUri.isNullOrBlank()) {
             GeneratedCover(tint = tint, animate = !reduceMotion, modifier = Modifier.fillMaxSize())
@@ -101,45 +90,14 @@ fun ReelCover(
 
         // Video layer, crossfaded in on the first rendered frame.
         if (showVideo && cover != null) {
-            val player = remember(cover.url) {
-                ReelCoverPlayer.create(
-                    context = context,
-                    maxPixels = maxPixels,
-                    onFirstFrame = { firstFrame = true },
-                    onError = {
-                        failed = true
-                        onCoverFailure()
-                    },
-                )
-            }
-            val lifecycleOwner = LocalLifecycleOwner.current
-            DisposableEffect(lifecycleOwner, cover.url) {
-                player.load(cover)
-                val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_STOP) foreground = false
-                    if (event == Lifecycle.Event.ON_START) foreground = true
-                }
-                lifecycleOwner.lifecycle.addObserver(observer)
-                onDispose {
-                    lifecycleOwner.lifecycle.removeObserver(observer)
-                    player.release()
-                }
-            }
-            LaunchedEffect(pageVisible, foreground) {
-                player.setPlaying(pageVisible && foreground)
-            }
-            val videoAlpha by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (firstFrame) 1f else 0f,
-                animationSpec = tween(240, easing = LinearEasing),
-                label = "coverFade",
-            )
-            AndroidView(
-                factory = { viewContext ->
-                    android.view.TextureView(viewContext).also { player.attach(it) }
+            AnimatedCoverVideoLayer(
+                cover = cover,
+                pageVisible = pageVisible,
+                modifier = Modifier.fillMaxSize(),
+                onCoverFailure = {
+                    failed = true
+                    onCoverFailure()
                 },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = videoAlpha },
             )
         }
 

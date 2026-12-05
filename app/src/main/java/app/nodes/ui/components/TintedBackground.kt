@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.RoundedCornerShape
+import app.nodes.core.cover.AnimatedCover
 import app.nodes.ui.theme.EDGE_FADE_MS
 import app.nodes.ui.theme.SpartialBlack
 import app.nodes.ui.theme.ArtworkPalette
@@ -244,6 +245,7 @@ fun PlayerEdgeBackdrop(
     palette: ArtworkPalette,
     showArtwork: Boolean,
     hazeState: HazeState,
+    animatedCover: AnimatedCover? = null,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -324,8 +326,8 @@ fun PlayerEdgeBackdrop(
                 )
             }
 
-            // The sharp art.
-            if (showArtwork && !artworkUri.isNullOrBlank()) {
+            // The sharp art (or its generated placeholder) and optional loop.
+            if (showArtwork && (!artworkUri.isNullOrBlank() || animatedCover != null)) {
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -367,6 +369,13 @@ fun PlayerEdgeBackdrop(
                         // The cover crossfades in step with the palette.
                         crossfadeMillis = EDGE_FADE_MS,
                     )
+                    animatedCover?.let { cover ->
+                        AnimatedCoverVideoLayer(
+                            cover = cover,
+                            pageVisible = showArtwork,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
         }

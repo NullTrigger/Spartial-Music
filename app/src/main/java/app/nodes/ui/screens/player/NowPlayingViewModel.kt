@@ -5,15 +5,22 @@
 
 package app.nodes.ui.screens.player
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.nodes.core.cover.AnimatedCover
+import app.nodes.core.cover.CoverResolver
 import app.nodes.core.crash.AppLogger
 import app.nodes.core.data.LibraryRepository
 import app.nodes.core.data.LyricsRepository
 import app.nodes.core.data.LyricsResult
 import app.nodes.core.data.SettingsRepository
+import app.nodes.core.integrations.IntegrationPreferences
 import app.nodes.core.model.Track
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -21,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -35,9 +43,12 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class NowPlayingViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val repository: LyricsRepository,
     private val library: LibraryRepository,
     private val settings: SettingsRepository,
+    private val integrationPreferences: IntegrationPreferences,
+    private val coverResolver: CoverResolver,
 ) : ViewModel() {
 
     /** Drives the screen-awake flag while Now Playing is open. */
@@ -63,9 +74,40 @@ class NowPlayingViewModel @Inject constructor(
     private val _liked = MutableStateFlow(false)
     val liked: StateFlow<Boolean> = _liked.asStateFlow()
 
+    private val _animatedCover = MutableStateFlow<AnimatedCover?>(null)
+    val animatedCover: StateFlow<AnimatedCover?> = _animatedCover.asStateFlow()
+
+    private val _animatedCoversEnabled = MutableStateFlow(false)
+    val animatedCoversEnabled: StateFlow<Boolean> = _animatedCoversEnabled.asStateFlow()
+
+    private val _networkMetered = MutableStateFlow(isNetworkMetered())
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var animatedCoversOnMobile = false
     private var likedJob: Job? = null
+    private var animatedCoverJob: Job? = null
     private var lyricsJob: Job? = null
     private var current: Track? = null
+
+    init {
+        observeNetworkMetering()
+        viewModelScope.launch { _networkMetered.distinctUntilChanged().collect { refreshAnimatedCover() } }
+        viewModelScope.launch {
+            settings.settings
+                .map { it.animatedCovers to it.animatedCoversOnMobile }
+                .distinctUntilChanged()
+                .collect { (enabled, onMobile) ->
+                    _animatedCoversEnabled.value = enabled
+                    animatedCoversOnMobile = onMobile
+                    refreshAnimatedCover()
+                }
+        }
+        viewModelScope.launch {
+            integrationPreferences.flow
+                .map { it.spotifyConnected to it.spotifyAccountName }
+                .distinctUntilChanged()
+                .collect { refreshAnimatedCover() }
+        }
+    }
 
     /** Called by the screen whenever the playing track changes. */
     fun onTrackChanged(track: Track?) {
@@ -73,11 +115,14 @@ class NowPlayingViewModel @Inject constructor(
         likedJob?.cancel()
         lyricsJob?.cancel()
         if (track == null) {
+            animatedCoverJob?.cancel()
+            _animatedCover.value = null
             _lyrics.value = LyricsResult()
             _lyricsLoading.value = false
             _liked.value = false
             return
         }
+        refreshAnimatedCover()
         _lyrics.value = LyricsResult()
         _lyricsLoading.value = true
         likedJob = viewModelScope.launch {
@@ -115,6 +160,79 @@ class NowPlayingViewModel @Inject constructor(
                 _lyricsLoading.value = false
             }
         }
+    }
+
+    private fun refreshAnimatedCover() {
+        val track = current
+        animatedCoverJob?.cancel()
+        if (track == null || !_animatedCoversEnabled.value) {
+            _animatedCover.value = null
+            return
+        }
+        _animatedCover.value = null
+        animatedCoverJob = viewModelScope.launch {
+            val cover = try {
+                coverResolver.find(
+                    track,
+                    allowRemote = animatedCoversOnMobile || !_networkMetered.value,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLogger.w("Player", "Resolving animated cover failed", error)
+                null
+            }
+            if (current?.id == track.id && _animatedCoversEnabled.value) {
+                _animatedCover.value = cover?.takeIf {
+                    it.isLocalFile || animatedCoversOnMobile || !_networkMetered.value
+                }
+            }
+        }
+    }
+
+    private fun isNetworkMetered(): Boolean {
+        val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return true
+        val network = manager.activeNetwork ?: return true
+        val capabilities = manager.getNetworkCapabilities(network) ?: return true
+        return !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+
+    private fun observeNetworkMetering() {
+        val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                _networkMetered.value = isNetworkMetered()
+            }
+
+            override fun onCapabilitiesChanged(
+                network: android.net.Network,
+                networkCapabilities: NetworkCapabilities,
+            ) {
+                _networkMetered.value = !networkCapabilities.hasCapability(
+                    NetworkCapabilities.NET_CAPABILITY_NOT_METERED,
+                )
+            }
+
+            override fun onLost(network: android.net.Network) {
+                _networkMetered.value = isNetworkMetered()
+            }
+        }
+        try {
+            manager.registerDefaultNetworkCallback(callback)
+            networkCallback = callback
+        } catch (error: Exception) {
+            AppLogger.w("Player", "Observing network metering failed", error)
+        }
+    }
+
+    override fun onCleared() {
+        networkCallback?.let { callback ->
+            val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            runCatching { manager?.unregisterNetworkCallback(callback) }
+        }
+        super.onCleared()
     }
 
     /**

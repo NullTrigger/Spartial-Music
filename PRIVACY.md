@@ -173,12 +173,21 @@ own from Settings → Integrations. Disconnecting deletes the stored credential.
   Spotify gives no audio to other apps, so each track is matched to the same
   song on YouTube Music with a search that sends the track title and artist to
   the YouTube endpoints the app already uses. Unmatched tracks keep an "Open in
-  Spotify" link.
+  Spotify" link. If you enable Animated covers, the current track title and
+  artist are also sent to Spotify's `/v1/search` for Canvas matching.
 - **Spotify Canvas** (optional, unofficial). Canvas is the looping video
-  Spotify's own player shows. There is no public API for it, so with your
-  consent the app uses the same Spotify web session described above to ask for
-  that one video. The cookie is never sent anywhere else, and Disconnect on the
-  same screen deletes it. See [SPOTIFY.md](SPOTIFY.md).
+  Spotify's own player shows and has no public API. With Animated covers on and
+  a connected account, the app uses the same encrypted Spotify web session to
+  mint a short-lived token and makes an unofficial Pathfinder request only
+  after a conservative title, artist, album and duration match. The `sp_dc`
+  cookie is sent only to Spotify's web-token endpoint, never to the Canvas CDN;
+  Spotify access/client tokens go only to Spotify endpoints. A successful
+  lookup streams the video from Spotify's HTTPS `*.scdn.co` host directly to
+  the device for playback; the app does not save or proxy it. Animated covers
+  respect the mobile-data preference, reduced motion, and screen lifecycle.
+  Disconnect deletes the stored session and stops future lookups. If matching
+  is uncertain or the request fails, static artwork remains. See
+  [SPOTIFY.md](SPOTIFY.md).
 - **Discord.** OAuth grants the presence scope only, and the consent page opens
   inside the app unless you hand it to your browser. The app opens a gateway
   connection from the device and sends the current track, artist, album and play

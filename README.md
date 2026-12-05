@@ -478,7 +478,7 @@ modelled on another project, code comments say so. They deserve the credit:
 | Project | Licence | What we learned |
 | --- | --- | --- |
 | [Glossy](https://github.com/JAY01-CYBER/Glossy) | GPL-3.0 | The Spotify web-session sign-in and its paste-the-`sp_dc`-value fallback in `core/integrations/spotify/SpotifyApi.kt` and the Integrations screen follow the shape of its `SpotifyLoginScreen` and `SpotifyTokenLoginScreen`; reimplemented here, no code copied |
-| [BitChord](https://github.com/kushagrasinghx/BitChord) | GPL-3.0 | The Spotify Canvas mechanics: harvesting the token the web player mints for itself instead of forging one, the client-token mint, and the Pathfinder / `canvaz-cache` lookup with its protobuf field numbers |
+| [Wolframe-spotify-canvas](https://github.com/squeeeezy/Wolframe-spotify-canvas) | MIT | Pathfinder Canvas request shape, persisted-query pattern and client-token exchange used as protocol research; independently implemented in Kotlin |
 | [BeatWave](https://github.com/vortexapps67/BeatWave) | GPL-3.0 | The Spotify web-session sign-in: the in-app WebView login that captures the `sp_dc` cookie and reuses the token the web player mints for itself, so playlists need no Spotify app registration |
 | [Metrolist](https://github.com/MetrolistGroup/Metrolist) | GPL-3.0 | InnerTube protocol and Listen Together reference |
 | InnerTune / OuterTune | GPL-3.0 | InnerTube protocol reference |

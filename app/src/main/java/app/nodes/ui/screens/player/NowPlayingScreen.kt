@@ -224,6 +224,8 @@ fun NowPlayingScreen(
     val liked by viewModel.liked.collectAsStateWithLifecycle()
     val keepScreenOn by viewModel.keepScreenOn.collectAsStateWithLifecycle()
     val lyricsAutoScroll by viewModel.lyricsAutoScroll.collectAsStateWithLifecycle()
+    val animatedCover by viewModel.animatedCover.collectAsStateWithLifecycle()
+    val animatedCoversEnabled by viewModel.animatedCoversEnabled.collectAsStateWithLifecycle()
     val track = playerState.current
 
     KeepScreenOn(keepScreenOn)
@@ -428,6 +430,7 @@ fun NowPlayingScreen(
             palette = palette,
             showArtwork = mode == PlayerMode.CONTROLS && playerState.embeddedVideoId == null,
             hazeState = hazeState,
+            animatedCover = animatedCover.takeIf { animatedCoversEnabled },
         ) {
             // Parallax: the chrome rides a little behind the artwork it sits
             // on, so the two separate by a few per cent as the sheet falls and
