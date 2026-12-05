@@ -14,6 +14,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,12 +37,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.nodes.R
 import app.nodes.core.integrations.IntegrationRedirect
 import app.nodes.core.integrations.spotify.SpotifyApi
-import app.nodes.ui.theme.SpartialGreyDim
+import app.nodes.ui.theme.SpartialWhite
 
 /**
  * The service's own sign-in page, shown inside the app so the listener never
@@ -125,28 +124,26 @@ fun IntegrationLoginDialog(
         }.getOrNull()
     }
     DisposableEffect(webView) { onDispose { webView?.destroy() } }
+    BackHandler(onBack = onCancel)
 
-    Dialog(
-        onDismissRequest = onCancel,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onCancel) { Text(stringResource(R.string.integrations_cancel)) }
-                    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp))
-                }
-                if (failed || webView == null) Text(
-                    stringResource(R.string.integrations_page_failed),
-                    color = SpartialGreyDim,
-                    modifier = Modifier.padding(16.dp),
-                )
-                webView?.let { page ->
-                    AndroidView(factory = { page }, modifier = Modifier.weight(1f).fillMaxWidth())
-                }
+    // Drawn in the app's own window, not in a dialog: on some devices a dialog
+    // window never paints an embedded WebView and leaves a grey sheet.
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.integrations_cancel)) }
+                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp))
+            }
+            if (failed || webView == null) Text(
+                stringResource(R.string.integrations_page_failed),
+                color = SpartialWhite,
+                modifier = Modifier.padding(16.dp),
+            )
+            webView?.let { page ->
+                AndroidView(factory = { page }, modifier = Modifier.weight(1f).fillMaxWidth())
             }
         }
     }
