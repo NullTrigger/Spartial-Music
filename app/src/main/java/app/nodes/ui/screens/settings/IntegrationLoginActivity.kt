@@ -254,6 +254,10 @@ class IntegrationLoginActivity : ComponentActivity() {
      */
     private fun finishIfSessionCaptured() {
         if (isSpotifyLogin && SpotifyApi.hasWebSessionCookie()) {
+            // Persist the cookie before the caller reads it: right after a
+            // Google verification flow the value can otherwise still be
+            // in-memory only when the next activity reads it.
+            runCatching { CookieManager.getInstance().flush() }
             setResult(RESULT_OK)
             finish()
         }

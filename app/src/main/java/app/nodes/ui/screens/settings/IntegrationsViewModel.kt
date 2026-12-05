@@ -128,16 +128,26 @@ class IntegrationsViewModel @Inject constructor(
     fun onSpotifyWebSession() {
         viewModelScope.launch {
             _state.update { it.copy(busy = true, error = null) }
-            val account = if (spotify.captureWebSession()) spotify.accountName() else null
-            if (account == null) {
-                spotify.disconnect()
-                prefs.disconnectSpotify()
+            // Right after a sign-in - a Google verification flow especially -
+            // the cookie or the first token mint can briefly fail. Retry the
+            // capture for a few seconds before giving up, and on total
+            // failure keep the stored session: a retry then succeeds without
+            // signing in again. Only Disconnect deletes it.
+            var account: String? = null
+            var attempts = 0
+            while (account == null && attempts < 6) {
+                attempts++
+                account = if (spotify.captureWebSession()) spotify.accountName() else null
+                if (account == null) kotlinx.coroutines.delay(500L)
+            }
+            val name = account
+            if (name == null) {
                 _state.update {
-                    it.copy(busy = false, spotifyConnected = false, error = "Spotify sign-in failed. Please sign in again.")
+                    it.copy(busy = false, error = "Spotify sign-in failed. Please sign in again.")
                 }
                 return@launch
             }
-            prefs.setSpotifyConnected(account)
+            prefs.setSpotifyConnected(name)
             _state.update { it.copy(busy = false, spotifyConnected = true) }
             loadPlaylists()
         }

@@ -184,7 +184,11 @@ class SpotifyApi @Inject constructor(
     private fun JsonObject.long(key: String): Long? = text(key)?.toLongOrNull()
 
     companion object {
+        /** Where the listener's `sp_dc` session cookie is read from. Spotify
+         *  sets it on `.spotify.com`, and some flows surface it under either
+         *  host first, so both are checked. */
         private const val COOKIE_URL = "https://open.spotify.com"
+        private const val COOKIE_URL_ACCOUNTS = "https://accounts.spotify.com"
         private const val TOKEN_URL =
             "https://open.spotify.com/get_access_token?reason=transport&productType=web_player"
         private const val USER_AGENT =
@@ -201,8 +205,11 @@ class SpotifyApi @Inject constructor(
         fun hasWebSessionCookie(): Boolean = sessionCookie() != null
 
         /** The listener's `sp_dc` session cookie, or null. Read once and never logged. */
-        private fun sessionCookie(): String? = runCatching {
-            CookieManager.getInstance().getCookie(COOKIE_URL).orEmpty()
+        private fun sessionCookie(): String? =
+            sessionCookie(COOKIE_URL) ?: sessionCookie(COOKIE_URL_ACCOUNTS)
+
+        private fun sessionCookie(url: String): String? = runCatching {
+            CookieManager.getInstance().getCookie(url).orEmpty()
                 .split(';')
                 .map(String::trim)
                 .firstOrNull { it.startsWith("sp_dc=") }
