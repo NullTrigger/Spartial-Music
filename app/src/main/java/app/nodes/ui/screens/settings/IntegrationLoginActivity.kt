@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,8 +89,8 @@ class IntegrationLoginActivity : ComponentActivity() {
         setContent {
             SpartialTheme {
                 val title = stringResource(titleRes)
-                var failure by mutableStateOf<String?>(null)
-                var loading by mutableStateOf(true)
+                var failure by remember { mutableStateOf<String?>(null) }
+                var loading by remember { mutableStateOf(true) }
                 BackHandler {
                     val page = webView
                     if (page?.canGoBack() == true) page.goBack() else finish()
