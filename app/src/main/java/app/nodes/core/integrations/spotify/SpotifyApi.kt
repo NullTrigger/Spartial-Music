@@ -26,7 +26,7 @@ import okhttp3.Request
  * Spotify playlists through the listener's own Spotify web session.
  *
  * The listener signs in on Spotify's own page inside the app (see
- * [app.nodes.ui.screens.settings.IntegrationLoginDialog]). The `sp_dc` session
+ * [app.nodes.ui.screens.settings.IntegrationLoginActivity]). The `sp_dc` session
  * cookie that page sets is kept in [IntegrationVault] and exchanged for the
  * short-lived token the web player mints for itself, so no Spotify app
  * registration or Client ID is needed. This path is unofficial, outside the

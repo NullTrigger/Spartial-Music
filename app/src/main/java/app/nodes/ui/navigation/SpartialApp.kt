@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -36,7 +35,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.nodes.R
 import app.nodes.core.crash.AppSnapshot
-import app.nodes.core.integrations.IntegrationService
 import app.nodes.ui.components.AddToPlaylistBus
 import app.nodes.ui.components.FloatingTabBar
 import app.nodes.ui.components.MessageBanner
@@ -70,9 +68,7 @@ import app.nodes.ui.screens.settings.AboutSettingsScreen
 import app.nodes.ui.screens.settings.AppearanceSettingsScreen
 import app.nodes.ui.screens.settings.ContentSettingsScreen
 import app.nodes.ui.screens.settings.DataSettingsScreen
-import app.nodes.ui.screens.settings.IntegrationLoginDialog
 import app.nodes.ui.screens.settings.IntegrationsSettingsScreen
-import app.nodes.ui.screens.settings.IntegrationsViewModel
 import app.nodes.ui.screens.settings.LyricsSettingsScreen
 import app.nodes.ui.screens.settings.PlaybackSettingsScreen
 import app.nodes.ui.screens.settings.SettingsScreen
@@ -477,38 +473,7 @@ fun SpartialApp(startOnboarding: Boolean = false) {
             }
 
             composable(Routes.SETTINGS_INTEGRATIONS) {
-                IntegrationsSettingsScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenLogin = { navController.navigate(Routes.SETTINGS_INTEGRATIONS_LOGIN) },
-                )
-            }
-
-            // The integration sign-in page, hosted the same way as the YouTube
-            // sign-in above: its own full-screen destination. It shares the
-            // Integrations view model with the screen that opened it.
-            composable(Routes.SETTINGS_INTEGRATIONS_LOGIN) { entry ->
-                val parentEntry = remember(entry) {
-                    navController.getBackStackEntry(Routes.SETTINGS_INTEGRATIONS)
-                }
-                val viewModel: IntegrationsViewModel = hiltViewModel(parentEntry)
-                val state by viewModel.state.collectAsStateWithLifecycle()
-                LaunchedEffect(state.authUrl) {
-                    if (state.authUrl == null) navController.popBackStack()
-                }
-                state.authUrl?.let { url ->
-                    IntegrationLoginDialog(
-                        title = stringResource(
-                            if (state.authService == IntegrationService.SPOTIFY) R.string.integrations_spotify_dialog_title
-                            else R.string.integrations_lastfm_dialog_title,
-                        ),
-                        url = url,
-                        onCallback = viewModel::onBrowserRedirect,
-                        onCancel = viewModel::cancelAuth,
-                        onWebSession = if (state.authService == IntegrationService.SPOTIFY) {
-                            viewModel::onSpotifyWebSession
-                        } else null,
-                    )
-                }
+                IntegrationsSettingsScreen(onBack = { navController.popBackStack() })
             }
 
             composable(Routes.DIAGNOSTICS) {

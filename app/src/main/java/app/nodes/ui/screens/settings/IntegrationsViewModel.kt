@@ -5,7 +5,6 @@
 
 package app.nodes.ui.screens.settings
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.nodes.BuildConfig
@@ -24,6 +23,7 @@ import app.nodes.core.model.SourceResult
 import app.nodes.core.model.Track
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -34,14 +34,15 @@ data class IntegrationsUiState(
     val settings: IntegrationSettings = IntegrationSettings(),
     val lastFmConnected: Boolean = false,
     val spotifyConnected: Boolean = false,
-    val authUrl: String? = null,
-    val authService: IntegrationService? = null,
     val busy: Boolean = false,
     val error: String? = null,
     val message: String? = null,
     val playlists: List<ImportedPlaylistChoice> = emptyList(),
     val importedCount: Int? = null,
 )
+
+/** One request to open the sign-in page in its own activity. */
+data class AuthRequest(val url: String, val service: IntegrationService)
 
 data class ImportedPlaylistChoice(val id: String, val name: String)
 
@@ -57,6 +58,9 @@ class IntegrationsViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(IntegrationsUiState())
     val state = _state.asStateFlow()
+
+    /** Sign-in page requests, consumed by the screen's activity launcher. */
+    val authRequests = MutableSharedFlow<AuthRequest>(extraBufferCapacity = 1)
     private var lastFmAuthToken: String? = null
 
     init {
@@ -117,15 +121,13 @@ class IntegrationsViewModel @Inject constructor(
         // The Spotify web session needs no app registration: the listener signs
         // in on Spotify's own page inside the app and the session cookie is
         // kept encrypted. Unofficial; it can break without notice.
-        _state.update {
-            it.copy(authUrl = SpotifyApi.WEB_LOGIN, authService = IntegrationService.SPOTIFY, error = null, message = null)
-        }
+        authRequests.tryEmit(AuthRequest(SpotifyApi.WEB_LOGIN, IntegrationService.SPOTIFY))
     }
 
-    /** Called by the in-app sign-in page once Spotify's own web session appears. */
+    /** The sign-in page finished and the web session is in the cookie store. */
     fun onSpotifyWebSession() {
         viewModelScope.launch {
-            _state.update { it.copy(busy = true, authUrl = null, authService = null, error = null) }
+            _state.update { it.copy(busy = true, error = null) }
             val account = if (spotify.captureWebSession()) spotify.accountName() else null
             if (account == null) {
                 spotify.disconnect()
@@ -152,9 +154,7 @@ class IntegrationsViewModel @Inject constructor(
                 onSuccess = { token ->
                     lastFmAuthToken = token
                     val currentState = redirect.begin(IntegrationService.LASTFM)
-                    _state.update {
-                        it.copy(busy = false, authUrl = lastFm.authorizeUrl(token, currentState), authService = IntegrationService.LASTFM)
-                    }
+                    authRequests.tryEmit(AuthRequest(lastFm.authorizeUrl(token, currentState), IntegrationService.LASTFM))
                 },
                 onFailure = {
                     redirect.cancel(IntegrationService.LASTFM)
@@ -164,22 +164,14 @@ class IntegrationsViewModel @Inject constructor(
         }
     }
 
-    /** Called by the in-app sign-in page when it reaches a spartial:// callback. */
-    fun onBrowserRedirect(uri: Uri) {
-        val accepted = redirect.accept(uri)
-        _state.update {
-            it.copy(
-                authUrl = null,
-                authService = null,
-                error = if (accepted) it.error else "Sign-in could not be completed. Please try again.",
-            )
-        }
+    /** The sign-in page finished and fed its callback through the redirect. */
+    fun dismissAuth() {
+        lastFmAuthToken = null
     }
 
     fun cancelAuth() {
         redirect.cancel(IntegrationService.LASTFM)
         lastFmAuthToken = null
-        _state.update { it.copy(authUrl = null, authService = null) }
     }
 
     private fun handleRedirect(callback: IntegrationCallback) {

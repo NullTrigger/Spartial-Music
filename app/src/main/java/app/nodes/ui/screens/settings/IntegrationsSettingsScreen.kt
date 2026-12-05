@@ -5,6 +5,8 @@
 
 package app.nodes.ui.screens.settings
 
+import android.app.Activity
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,7 +42,6 @@ import app.nodes.ui.theme.SpartialGreyDim
 @Composable
 fun IntegrationsSettingsScreen(
     onBack: () -> Unit,
-    onOpenLogin: () -> Unit,
     viewModel: IntegrationsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -49,11 +50,33 @@ fun IntegrationsSettingsScreen(
     LaunchedEffect(state.error) {
         state.error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
-    // The sign-in page is its own full-screen destination - the same shape as
-    // the YouTube sign-in, which is the one setup proven to paint on every
-    // device this app reaches.
-    LaunchedEffect(state.authUrl) {
-        if (state.authUrl != null) onOpenLogin()
+    // The sign-in page is its own activity - the only host left that paints
+    // on every device tried. The launcher starts it on each request from the
+    // view model and reads the outcome: the callback route was already fed to
+    // the redirect while the page was open, a Spotify session is captured from
+    // the process-wide cookie store, and a plain back-out cancels the flow.
+    var pendingService by remember { mutableStateOf<IntegrationService?>(null) }
+    val loginLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val service = pendingService
+        pendingService = null
+        when {
+            result.resultCode != Activity.RESULT_OK -> viewModel.cancelAuth()
+            service == IntegrationService.SPOTIFY -> {
+                viewModel.dismissAuth()
+                viewModel.onSpotifyWebSession()
+            }
+            else -> viewModel.dismissAuth()
+        }
+    }
+    LaunchedEffect(Unit) {
+        viewModel.authRequests.collect { request ->
+            pendingService = request.service
+            loginLauncher.launch(
+                Intent(context, IntegrationLoginActivity::class.java)
+                    .putExtra(LOGIN_EXTRA_URL, request.url)
+                    .putExtra(LOGIN_EXTRA_SERVICE, request.service.key),
+            )
+        }
     }
     var showLastFmPassword by remember { mutableStateOf(false) }
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
