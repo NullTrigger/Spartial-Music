@@ -9,6 +9,7 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,7 +72,11 @@ fun CastRouteButton(
     Box(
         modifier = modifier
             .size(52.dp)
-            .clickable(onClick = { showPanel = true }),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { showPanel = true },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1814,7 +1815,12 @@ private fun PlayerTransport(
                 .liquidGlassTouch(playTouch)
                 .size(64.dp)
                 .scale(playScale)
-                .clickable(role = Role.Button, onClick = onPlayPause),
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onPlayPause,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -1857,6 +1863,8 @@ private fun PlayerTransport(
             modifier = Modifier
                 .size(48.dp)
                 .combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
                     role = Role.Button,
                     onLongClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)

@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -312,7 +313,12 @@ fun MiniPlayer(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clickable(role = Role.Button, onClick = onPrevious),
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onPrevious,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.material3.Icon(
@@ -334,7 +340,12 @@ fun MiniPlayer(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clickable(role = Role.Button, onClick = onToggle),
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onToggle,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         androidx.compose.material3.Icon(
@@ -352,7 +363,12 @@ fun MiniPlayer(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clickable(role = Role.Button, onClick = onNext),
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onNext,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.material3.Icon(
