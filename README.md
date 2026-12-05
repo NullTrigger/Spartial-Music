@@ -22,6 +22,8 @@
 </p>
 
 <p align="center">
+  <a href="https://spartialmusic.pages.dev"><strong>Website →</strong></a><br>
+  Everything about the app on one page: features, screenshots and downloads.<br><br>
   <a href="https://t.me/spartialmusic"><strong>Join the Telegram community →</strong></a><br>
   Release dates, updates and beta builds, straight from the maintainers.<br><br>
   <a href="https://discord.gg/YcmeNZJh"><strong>Or talk it through on Discord →</strong></a><br>
@@ -34,6 +36,7 @@
   <a href="https://github.com/NullTrigger/Spartial-Music/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/NullTrigger/Spartial-Music?style=for-the-badge&logo=github&color=3DA9FF&labelColor=07080A&logoColor=white"></a>
   <a href="https://github.com/NullTrigger/Spartial-Music/releases"><img alt="GitHub downloads" src="https://img.shields.io/github/downloads/NullTrigger/Spartial-Music/total?style=for-the-badge&logo=android&color=2E6F5B&labelColor=07080A&logoColor=white"></a>
   <a href="https://github.com/NullTrigger/Spartial-Music/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/NullTrigger/Spartial-Music?style=for-the-badge&logo=github&color=E2B83E&labelColor=07080A&logoColor=white"></a>
+  <a href="https://spartialmusic.pages.dev"><img alt="Website" src="https://img.shields.io/badge/Website-spartialmusic.pages.dev-9C6FD4?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=07080A"></a>
   <a href="https://t.me/spartialmusic"><img alt="Telegram" src="https://img.shields.io/badge/Telegram-community-3DA9FF?style=for-the-badge&logo=telegram&logoColor=white&labelColor=07080A"></a>
   <a href="https://discord.gg/YcmeNZJh"><img alt="Discord server" src="https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=07080A"></a>
 </p>
