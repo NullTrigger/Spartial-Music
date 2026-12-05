@@ -12,6 +12,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -159,8 +160,20 @@ class IntegrationLoginActivity : ComponentActivity() {
         }
         // Without a chrome client the page's JS dialogs and chrome callbacks
         // have no host, and some OEM WebView builds mis-render the page - the
-        // dark surface seen on affected devices.
-        webChromeClient = object : WebChromeClient() {}
+        // dark surface seen on affected devices. The protected-media grant is
+        // what a DRM capability check asks for: approved here so a page that
+        // does reach the web player never sticks on its "Playback disabled"
+        // screen.
+        webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val wanted = request.resources ?: emptyArray()
+                if (wanted.contains(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)) {
+                    request.grant(wanted)
+                } else {
+                    request.deny()
+                }
+            }
+        }
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
@@ -170,6 +183,10 @@ class IntegrationLoginActivity : ComponentActivity() {
                     finish()
                     return true
                 }
+                // The session can appear the moment the login form is
+                // submitted, before any page finishes: check on every
+                // navigation, and close before the web player can load.
+                if (isSpotifyLogin) finishIfSessionCaptured()
                 // Only the service's https pages load here; every other scheme is blocked.
                 return uri.scheme != "https"
             }
@@ -193,12 +210,7 @@ class IntegrationLoginActivity : ComponentActivity() {
                         .orEmpty()
                     statusLine.text = getString(R.string.integrations_page_loaded, text)
                 }
-                if (isSpotifyLogin && SpotifyApi.hasWebSessionCookie()) {
-                    // The session is in the process-global cookie store;
-                    // the caller captures it on return.
-                    setResult(RESULT_OK)
-                    finish()
-                }
+                finishIfSessionCaptured()
             }
 
             override fun onReceivedError(
@@ -241,6 +253,19 @@ class IntegrationLoginActivity : ComponentActivity() {
             }
         }
         loadUrl(url)
+    }
+
+    /**
+     * Closes the page the moment the `sp_dc` session cookie is in the
+     * process-global cookie store. The caller captures the value on return;
+     * closing before the web player loads is what keeps its "Playback
+     * disabled" DRM screen from ever being seen.
+     */
+    private fun finishIfSessionCaptured() {
+        if (isSpotifyLogin && SpotifyApi.hasWebSessionCookie()) {
+            setResult(RESULT_OK)
+            finish()
+        }
     }
 
     override fun onDestroy() {

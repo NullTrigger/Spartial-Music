@@ -190,8 +190,12 @@ class SpotifyApi @Inject constructor(
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
 
-        /** Where the listener signs in on Spotify's own page, inside the app. */
-        const val WEB_LOGIN = "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+        /** Where the listener signs in on Spotify's own page, inside the app.
+         *  Deliberately without a `continue` target: after sign-in the app
+         *  captures the session cookie and closes the page, so the web player
+         *  - which only answers a WebView with its "Playback disabled" DRM
+         *  screen - is never asked to load. */
+        const val WEB_LOGIN = "https://accounts.spotify.com/en/login"
 
         /** True while the in-app sign-in page holds a Spotify session cookie. */
         fun hasWebSessionCookie(): Boolean = sessionCookie() != null
