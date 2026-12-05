@@ -91,6 +91,11 @@ class IntegrationLoginActivity : ComponentActivity() {
                 val title = stringResource(titleRes)
                 var failure by remember { mutableStateOf<String?>(null) }
                 var loading by remember { mutableStateOf(true) }
+                // What the page itself says, once it has loaded: the first
+                // characters of its own text. A login form, an access-denied
+                // notice and an empty shell each read differently here, so a
+                // dark surface can never again be the only symptom.
+                var pageText by remember { mutableStateOf<String?>(null) }
                 BackHandler {
                     val page = webView
                     if (page?.canGoBack() == true) page.goBack() else finish()
@@ -111,6 +116,9 @@ class IntegrationLoginActivity : ComponentActivity() {
                             factory = { host ->
                                 WebView(host).apply {
                                     webView = this
+                                    // White, so an undrawn surface is never
+                                    // mistaken for a dark page.
+                                    setBackgroundColor(android.graphics.Color.WHITE)
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
                                     settings.userAgentString = USER_AGENT
@@ -143,6 +151,17 @@ class IntegrationLoginActivity : ComponentActivity() {
                                         override fun onPageFinished(view: WebView, url: String?) {
                                             super.onPageFinished(view, url)
                                             loading = false
+                                            view.evaluateJavascript(
+                                                "(function(){return document.body ? " +
+                                                    "document.body.innerText.slice(0,220) : 'NO BODY';})()",
+                                            ) { result ->
+                                                pageText = result
+                                                    ?.removeSurrounding("\"")
+                                                    ?.replace("\\n", " ")
+                                                    ?.replace("\\\"", "\"")
+                                                    ?.trim()
+                                                    ?.takeIf(String::isNotBlank)
+                                            }
                                             if (isSpotify && SpotifyApi.hasWebSessionCookie()) {
                                                 // The session is in the process-global cookie
                                                 // store; the caller captures it on return.
@@ -206,6 +225,21 @@ class IntegrationLoginActivity : ComponentActivity() {
                             ) {
                                 Text(
                                     text = message,
+                                    color = SpartialWhite,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                )
+                            }
+                        }
+                        if (!loading && failure == null) {
+                            Surface(
+                                color = SpartialBlack.copy(alpha = 0.85f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.TopCenter),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.integrations_page_loaded, pageText.orEmpty()),
                                     color = SpartialWhite,
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
