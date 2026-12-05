@@ -37,12 +37,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.nodes.R
 import app.nodes.core.integrations.IntegrationRedirect
+import app.nodes.core.integrations.spotify.SpotifyApi
 import app.nodes.ui.theme.SpartialGreyDim
 
 /**
  * The service's own sign-in page, shown inside the app so the listener never
- * leaves Spartial Music. The app only receives the spartial:// callback; it
- * never reads the page's fields or the WebView's cookies.
+ * leaves Spartial Music. For the OAuth services the app only receives the
+ * spartial:// callback and never reads the page's fields or the WebView's
+ * cookies. For the Spotify web session ([onWebSession]) the app checks only
+ * whether the sign-in page has set its `sp_dc` cookie; the value itself is read
+ * once by [SpotifyApi.captureWebSession] and kept encrypted, never logged.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -51,15 +55,19 @@ fun IntegrationLoginDialog(
     url: String,
     onCallback: (Uri) -> Unit,
     onCancel: () -> Unit,
+    onWebSession: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val currentCallback by rememberUpdatedState(onCallback)
+    val currentSession by rememberUpdatedState(onWebSession)
     var failed by remember(url) { mutableStateOf(false) }
     val webView = remember(url) {
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             webViewClient = object : WebViewClient() {
+                private var sessionReported = false
+
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val uri = request?.url ?: return true
                     if (uri.scheme == IntegrationRedirect.SCHEME) {
@@ -68,6 +76,21 @@ fun IntegrationLoginDialog(
                     }
                     // Only the service's https pages load here; every other scheme is blocked.
                     return uri.scheme != "https"
+                }
+
+                private fun reportSession() {
+                    if (sessionReported) return
+                    if (currentSession == null || !SpotifyApi.hasWebSessionCookie()) return
+                    sessionReported = true
+                    currentSession?.invoke()
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    reportSession()
+                }
+
+                override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                    reportSession()
                 }
 
                 override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {

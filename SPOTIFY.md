@@ -7,9 +7,11 @@ second audio source.
 ## Last.fm
 
 Scrobbling through `ws.audioscrobbler.com/2.0/`, signed with the API key and
-shared secret from `local.properties`. The password is used once by
-`auth.getMobileSession` and not stored; the session key lives in
-`EncryptedSharedPreferences`.
+shared secret from `local.properties`. Two sign-in routes, both keeping only the
+session key: Last.fm's own grant page inside the app (the app sees only the code
+that comes back), or the documented `auth.getMobileSession` with your Last.fm
+username and password, sent once over HTTPS to Last.fm and never stored.
+Either way the session key lives in `EncryptedSharedPreferences`.
 
 A track is scrobbled after the lesser of **half its duration** and **four
 minutes**, which is Last.fm's own rule, counted from the player's position so a
@@ -17,12 +19,17 @@ pause does not count and a seek back does not count twice. Tracks shorter than
 30 seconds are never scrobbled, and nothing is sent while "Scrobble tracks" is
 off.
 
-## Spotify (official API)
+## Spotify (web session, unofficial)
 
-- Auth: Authorization Code with PKCE, in the user's browser. Redirect URI
-  `spartial://oauth/spotify`. No client secret is used or shipped.
-- Read: `/v1/me`, `/v1/me/playlists`, `/v1/playlists/{id}/items`,
-  `/v1/me/top/tracks`, `/v1/me/player/recently-played`.
+- Sign-in: Spotify's own login page, shown inside the app. The app keeps only
+  the `sp_dc` session cookie that page sets, in `EncryptedSharedPreferences`, and
+  exchanges it for the short-lived token the web player mints for itself
+  (`open.spotify.com/get_access_token`). No Spotify app, Client ID or secret is
+  registered or shipped, so no developer-account allow-list is involved. The
+  flow is modelled on [BeatWave](https://github.com/vortexapps67/BeatWave)
+  (GPL-3.0), credited in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+- Read: `/v1/me`, `/v1/me/playlists`, `/v1/playlists/{id}/items` - playlist
+  metadata only.
 - Write: nothing.
 - Playback: Spotify gives no audio to third-party apps, so each track is matched
   to YouTube Music by title, artist and duration and played there. A track that
@@ -38,14 +45,15 @@ off.
 Canvas is the looping video behind a track in Spotify's phone app. **There is no
 public API for it**, and Spotify's terms do not promise one. The maintainer has
 allowed one narrow exception to the rule in `AnimatedCover.kt` that forbids
-private endpoints and another service's cookies; it is recorded in
-[AGENTS.md](AGENTS.md) and disclosed in [PRIVACY.md](PRIVACY.md).
+private endpoints and another service's cookies; it is recorded in this file
+and disclosed in [PRIVACY.md](PRIVACY.md).
 
 How it works, and why it is isolated in
 `core/integrations/spotify/SpotifyCanvas.kt`:
 
 1. On the Integrations screen the listener signs in on Spotify's own web page
-   inside the app. Only the `sp_dc` cookie is read, and it is stored encrypted.
+   inside the app - the same web session that reads playlists. Only the `sp_dc`
+   cookie is read, and it is stored encrypted.
    The page is offered a normal Chrome user agent, third-party cookies and an
    uncached load, because Spotify's sign-in host answers an embedded WebView
    differently, and the sheet is drawn in the app's own window rather than a
@@ -91,5 +99,6 @@ provider is registered for Canvas. See `local.properties.example`.
 
 Not affiliated with Spotify AB, Last.fm Limited or Discord Inc. Each service's
 own terms apply to your use of it. Spotify's official API can change or be
-withdrawn, and the Canvas path is unofficial and may break without notice; the
+withdrawn, and the Spotify web-session path - sign-in, playlists and Canvas - is
+unofficial and may break without notice; the
 rest of the player does not depend on either.

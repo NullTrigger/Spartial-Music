@@ -29,7 +29,6 @@ data class IntegrationSettings(
     val lastFmUsername: String = "",
     val lastFmScrobbling: Boolean = true,
     val lastFmNowPlaying: Boolean = true,
-    val spotifyClientId: String = "",
     val spotifyConnected: Boolean = false,
     val spotifyAccountName: String = "",
 ) {
@@ -48,7 +47,6 @@ class IntegrationPreferences @Inject constructor(
             lastFmUsername = prefs[KEY_LASTFM_USERNAME].orEmpty(),
             lastFmScrobbling = prefs[KEY_LASTFM_SCROBBLING] ?: true,
             lastFmNowPlaying = prefs[KEY_LASTFM_NOW_PLAYING] ?: true,
-            spotifyClientId = prefs[KEY_SPOTIFY_CLIENT_ID].orEmpty(),
             spotifyConnected = prefs[KEY_SPOTIFY_CONNECTED] ?: false,
             spotifyAccountName = prefs[KEY_SPOTIFY_ACCOUNT].orEmpty(),
         )
@@ -69,13 +67,11 @@ class IntegrationPreferences @Inject constructor(
 
     suspend fun setLastFmScrobbling(value: Boolean) = store.edit { it[KEY_LASTFM_SCROBBLING] = value }
     suspend fun setLastFmNowPlaying(value: Boolean) = store.edit { it[KEY_LASTFM_NOW_PLAYING] = value }
-    suspend fun setSpotifyClientId(value: String) = store.edit { it[KEY_SPOTIFY_CLIENT_ID] = value }
     suspend fun setSpotifyConnected(name: String) = store.edit {
         it[KEY_SPOTIFY_CONNECTED] = true
         it[KEY_SPOTIFY_ACCOUNT] = name
     }
     suspend fun disconnectSpotify() = store.edit { prefs ->
-        prefs.remove(KEY_SPOTIFY_CLIENT_ID)
         prefs.remove(KEY_SPOTIFY_CONNECTED)
         prefs.remove(KEY_SPOTIFY_ACCOUNT)
     }
@@ -84,7 +80,6 @@ class IntegrationPreferences @Inject constructor(
         val KEY_LASTFM_USERNAME = stringPreferencesKey("lastfm_username")
         val KEY_LASTFM_SCROBBLING = booleanPreferencesKey("lastfm_scrobbling")
         val KEY_LASTFM_NOW_PLAYING = booleanPreferencesKey("lastfm_now_playing")
-        val KEY_SPOTIFY_CLIENT_ID = stringPreferencesKey("spotify_client_id")
         val KEY_SPOTIFY_CONNECTED = booleanPreferencesKey("spotify_connected")
         val KEY_SPOTIFY_ACCOUNT = stringPreferencesKey("spotify_account_name")
     }

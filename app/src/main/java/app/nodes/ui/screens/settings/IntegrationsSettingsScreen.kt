@@ -5,17 +5,22 @@
 
 package app.nodes.ui.screens.settings
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,7 +45,11 @@ fun IntegrationsSettingsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var clientId by remember(state.settings.spotifyClientId) { mutableStateOf(state.settings.spotifyClientId) }
+    // The error line sits at the bottom of a long list, so a toast makes failures visible wherever the user is.
+    LaunchedEffect(state.error) {
+        state.error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
+    var showLastFmPassword by remember { mutableStateOf(false) }
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
@@ -58,8 +69,17 @@ fun IntegrationsSettingsScreen(
             url = url,
             onCallback = viewModel::onBrowserRedirect,
             onCancel = viewModel::cancelAuth,
+            onWebSession = if (state.authService == IntegrationService.SPOTIFY) viewModel::onSpotifyWebSession else null,
         )
     }
+
+    if (showLastFmPassword) LastFmPasswordDialog(
+        onDismiss = { showLastFmPassword = false },
+        onSignIn = { username, password ->
+            showLastFmPassword = false
+            viewModel.connectLastFmPassword(username, password)
+        },
+    )
 
     SettingsScaffold(
         title = stringResource(R.string.settings_integrations),
@@ -89,12 +109,21 @@ fun IntegrationsSettingsScreen(
                     )
                     SettingsDivider()
                     SettingsValueRow(stringResource(R.string.integrations_disconnect), onClick = viewModel::disconnectLastFm)
-                } else SettingsValueRow(
-                    title = stringResource(R.string.integrations_lastfm_connect),
-                    subtitle = stringResource(R.string.integrations_lastfm_web_hint),
-                    icon = Icons.Rounded.GraphicEq,
-                    onClick = viewModel::connectLastFm,
-                )
+                } else {
+                    SettingsValueRow(
+                        title = stringResource(R.string.integrations_lastfm_connect),
+                        subtitle = stringResource(R.string.integrations_lastfm_web_hint),
+                        icon = Icons.Rounded.GraphicEq,
+                        onClick = viewModel::connectLastFm,
+                    )
+                    SettingsDivider()
+                    SettingsValueRow(
+                        title = stringResource(R.string.integrations_lastfm_password_connect),
+                        subtitle = stringResource(R.string.integrations_lastfm_password_hint),
+                        icon = Icons.Rounded.GraphicEq,
+                        onClick = { showLastFmPassword = true },
+                    )
+                }
                 SettingsNote(stringResource(R.string.integrations_auth_note))
             }
         }
@@ -116,14 +145,6 @@ fun IntegrationsSettingsScreen(
                     SettingsDivider()
                     SettingsValueRow(stringResource(R.string.integrations_disconnect), onClick = viewModel::disconnectSpotify)
                 } else {
-                    OutlinedTextField(
-                        value = clientId,
-                        onValueChange = { value -> clientId = value; viewModel.setSpotifyClientId(value) },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.integrations_spotify_client_id)) },
-                        supportingText = { Text(stringResource(R.string.integrations_spotify_client_id_hint)) },
-                    )
                     SettingsValueRow(
                         title = stringResource(R.string.integrations_spotify_connect),
                         subtitle = stringResource(R.string.integrations_spotify_hint),
@@ -167,4 +188,48 @@ fun IntegrationsSettingsScreen(
                 style = MaterialTheme.typography.bodySmall, color = SpartialGreyDim, modifier = Modifier.padding(20.dp))
         } }
     }
+}
+
+/**
+ * Last.fm's documented `auth.getMobileSession` route. The values are sent once
+ * over HTTPS to Last.fm and exchanged for a session key; nothing is stored here
+ * but that key.
+ */
+@Composable
+private fun LastFmPasswordDialog(
+    onDismiss: () -> Unit,
+    onSignIn: (String, String) -> Unit,
+) {
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.integrations_lastfm_password_title)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.integrations_lastfm_username)) },
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.integrations_lastfm_password)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSignIn(username, password) }) {
+                Text(stringResource(R.string.integrations_lastfm_password_submit))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.integrations_cancel)) }
+        },
+    )
 }

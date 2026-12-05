@@ -43,9 +43,20 @@ class LastFmClient @Inject constructor(private val http: OkHttpClient) {
 
     suspend fun getSession(token: String): Result<LastFmSession> = request(
         mapOf("method" to "auth.getSession", "token" to token),
-    ).mapCatching { root ->
+    ).mapCatching(::parseSession)
+
+    /**
+     * Last.fm's documented `auth.getMobileSession`: the username and password
+     * are sent once over HTTPS to Last.fm and exchanged for a session key.
+     * Neither value is stored or logged here.
+     */
+    suspend fun mobileSession(username: String, password: String): Result<LastFmSession> = request(
+        mapOf("method" to "auth.getMobileSession", "username" to username, "password" to password),
+    ).mapCatching(::parseSession)
+
+    private fun parseSession(root: JsonObject): LastFmSession {
         val session = root["session"]?.jsonObject ?: error("Last.fm sign-in failed")
-        LastFmSession(
+        return LastFmSession(
             session["key"]?.jsonPrimitive?.contentOrNull ?: error("Last.fm sign-in failed"),
             session["name"]?.jsonPrimitive?.contentOrNull ?: error("Last.fm sign-in failed"),
         )

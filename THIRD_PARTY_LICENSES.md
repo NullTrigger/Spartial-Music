@@ -99,6 +99,7 @@ projects in this space, credited here:
 | [Haze](https://github.com/chrisbanes/haze) | Apache-2.0 | The real backdrop blur behind the floating bar and mini player on API 31+ |
 | [Phosphor Icons](https://github.com/phosphor-icons/core) | MIT | The navigation bar's glyphs at fill and regular weight, converted to vector drawables in `res/drawable/ic_nav_*.xml` |
 | [BitChord](https://github.com/kushagrasinghx/BitChord) | GPL-3.0 | Spotify Canvas research: the web-player token harvest, the client-token request shape and the `canvaz-cache` lookup in `core/integrations/spotify/SpotifyCanvas.kt` are written to match its `data/canvas/` modules |
+| [BeatWave](https://github.com/vortexapps67/BeatWave) | GPL-3.0 | The Spotify web-session sign-in in `core/integrations/spotify/SpotifyApi.kt` and `ui/screens/settings/IntegrationLoginDialog.kt` follows its WebView login and `sp_dc` token flow; reimplemented here, no code copied |
 
 Spartial Music talks to three more services through their own documented HTTP
 APIs, none of which are redistributed: the Last.fm scrobbling API

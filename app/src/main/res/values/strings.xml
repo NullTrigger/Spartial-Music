@@ -685,7 +685,7 @@
     <string name="integrations_working">Working…</string>
     <string name="integrations_cancel">Cancel</string>
     <string name="integrations_open_in_browser">Open in browser</string>
-    <string name="integrations_auth_note">This is the service\'s own sign-in page. Spartial only receives the code it sends back, never your password.</string>
+    <string name="integrations_auth_note">Both routes keep only the session key, encrypted here. The sign-in page is Last.fm\'s own and returns only its code; the password route sends your details once over HTTPS to Last.fm and never stores them.</string>
     <string name="integrations_page_failed">The page could not load. Check your connection, or open it in your browser instead.</string>
     <string name="integrations_page_failed_password">The page could not load. Use the password sign-in instead.</string>
     <string name="integrations_credits">Spotify and Last.fm are trademarks of their owners. Spartial Music is not affiliated with, endorsed by, or sponsored by either service.</string>
@@ -696,6 +696,12 @@
     <string name="integrations_spotify_dialog_title">Sign in to Spotify</string>
 
     <string name="integrations_lastfm_web_hint">Signs in on Last.fm\'s own page and keeps only the session key, encrypted here.</string>
+    <string name="integrations_lastfm_password_connect">Sign in with Last.fm password</string>
+    <string name="integrations_lastfm_password_hint">Last.fm\'s documented auth.getMobileSession: your username and password are sent once over HTTPS to Last.fm and never stored here.</string>
+    <string name="integrations_lastfm_password_title">Sign in to Last.fm</string>
+    <string name="integrations_lastfm_username">Username</string>
+    <string name="integrations_lastfm_password">Password</string>
+    <string name="integrations_lastfm_password_submit">Sign in</string>
     <string name="integrations_scrobbling">Scrobble tracks</string>
     <string name="integrations_scrobbling_hint">A track counts after half its length or four minutes, whichever comes first.</string>
     <string name="integrations_now_playing">Send now playing</string>
@@ -703,9 +709,7 @@
 
     <string name="integrations_group_spotify">Spotify</string>
     <string name="integrations_spotify_connect">Connect Spotify</string>
-    <string name="integrations_spotify_hint">Authorize read-only access in Spotify’s own browser page. Playlist imports use metadata only and are saved as local playlists.</string>
-    <string name="integrations_spotify_client_id">Spotify app Client ID</string>
-    <string name="integrations_spotify_client_id_hint">Create a Spotify developer app and register spartial://integration/spotify as its redirect URI. This public Client ID is stored locally; never enter a client secret.</string>
+    <string name="integrations_spotify_hint">Signs in on Spotify’s own page inside the app and keeps the resulting web session cookie, encrypted, to read your playlists. Unofficial: no app registration is needed, and it can break at any time. Playlist imports use metadata only and are saved as local playlists.</string>
     <string name="integrations_spotify_load_playlists">Choose a playlist to import</string>
     <string name="integrations_spotify_import_file">Import a Spotify playlist file</string>
     <string name="integrations_spotify_import_file_hint">Select a Spotify CSV playlist export. Metadata only; no password or token is requested.</string>
@@ -714,7 +718,7 @@
     <string name="home_spotify_section">Made for you on Spotify</string>
     <string name="integrations_spotify_import_action">Import as a local playlist</string>
     <string name="integrations_spotify_imported">Imported %1$d matched tracks to %2$s</string>
-    <string name="integrations_spotify_privacy">Only playlist metadata is read. Matched tracks come from the active music catalogue; Spotify audio is never streamed or downloaded.</string>
+    <string name="integrations_spotify_privacy">Only playlist metadata is read. Matched tracks come from the active music catalogue; Spotify audio is never streamed or downloaded. Sign-in uses Spotify’s own website session instead of the official API, which Spotify’s terms do not cover and Spotify may block. Disconnect deletes the stored session and its cookie.</string>
     <string name="spotify_match_failed">Spotify track match failed</string>
 
 </resources>

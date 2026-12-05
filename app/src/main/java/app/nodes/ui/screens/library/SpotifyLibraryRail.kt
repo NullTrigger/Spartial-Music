@@ -69,39 +69,39 @@ class SpotifyRailViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(SpotifyRailState())
     val state = _state.asStateFlow()
-    private var clientId = ""
+    private var loaded = false
 
     init {
         viewModelScope.launch {
             prefs.flow.collect { settings ->
-                clientId = settings.spotifyClientId
                 val connected = settings.spotifyConnected
                 _state.value = _state.value.copy(enabled = connected, connected = connected)
-                if (connected) load()
+                if (connected) load() else {
+                    loaded = false
+                    _state.value = _state.value.copy(playlists = emptyList())
+                }
             }
         }
     }
 
-    private var lastLoadedClientId: String? = null
-
     private fun load() = viewModelScope.launch {
-        if (lastLoadedClientId == clientId && _state.value.playlists.isNotEmpty()) return@launch
+        if (loaded && _state.value.playlists.isNotEmpty()) return@launch
         _state.value = _state.value.copy(loading = true)
-        val result = api.playlists(clientId)
+        val result = api.playlists()
         val playlists = result.getOrNull().orEmpty()
         _state.value = _state.value.copy(
             loading = false,
             connected = result.isSuccess,
             playlists = playlists,
         )
-        if (result.isSuccess) lastLoadedClientId = clientId
+        if (result.isSuccess) loaded = true
     }
 
     fun play(playlist: SpotifyPlaylist) = viewModelScope.launch {
         if (_state.value.busy) return@launch
         _state.value = _state.value.copy(busy = true, message = null)
         val source = sources.primary()
-        val rows = api.playlistTracks(clientId, playlist.id).getOrNull().orEmpty()
+        val rows = api.playlistTracks(playlist.id).getOrNull().orEmpty()
         val tracks = rows.mapNotNull { item ->
             val candidates = (source.search("${item.title} ${item.artist}", 8) as? SourceResult.Success)?.data.orEmpty()
             val title = normalize(item.title)

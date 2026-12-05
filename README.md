@@ -143,8 +143,8 @@ and the library never depend on one.
 
 | Service | What it does | What it needs | Where you see it |
 | --- | --- | --- | --- |
-| 🎧 **Last.fm** | Scrobbles listens, updates now-playing, sends loves | `LASTFM_API_KEY` + `LASTFM_API_SECRET`, and your password once | Settings → Integrations · your Last.fm profile |
-| 🟢 **Spotify** | Links your account, shows your Spotify playlists and Spotify's own recommendations, and can use animated Canvas covers | `SPOTIFY_CLIENT_ID` with the redirect `spartial://oauth/spotify` | Library → *From Spotify*, Home → *Made for you on Spotify*, Now Playing |
+| 🎧 **Last.fm** | Scrobbles listens, updates now-playing, sends loves | `LASTFM_API_KEY` + `LASTFM_API_SECRET`, and one sign-in (Last.fm's own page, or your password once) | Settings → Integrations · your Last.fm profile |
+| 🟢 **Spotify** | Signs in on Spotify's own page inside the app, shows your Spotify playlists and Spotify's own recommendations, and can use animated Canvas covers | your Spotify web session (`sp_dc`, kept encrypted; unofficial) | Library → *From Spotify*, Home → *Made for you on Spotify*, Now Playing |
 | 💬 **Discord** | Rich presence while you listen: track, artist, elapsed time, optional buttons | `DISCORD_APP_ID` with the redirect `spartial://oauth/discord` | Your Discord profile |
 
 > [!IMPORTANT]
@@ -153,7 +153,10 @@ and the library never depend on one.
 > that do not match cleanly are left out of the queue rather than substituted.
 > Animated Canvas covers are the one unofficial path in this app - they use the
 > listener's own Spotify web session, opt-in, and can stop working without
-> notice. The decision and its limits are recorded in [SPOTIFY.md](SPOTIFY.md).
+> notice. Spotify sign-in and playlists use that same web session: the app
+> keeps only the `sp_dc` cookie, encrypted, and deletes it on Disconnect. It is
+> outside Spotify's API terms and can break without notice. The decision and its
+> limits are recorded in [SPOTIFY.md](SPOTIFY.md).
 
 ## 🌠 What's new
 
@@ -281,7 +284,7 @@ only appears on the five tab roots.
   the playing track, with filled/outline glyphs that swap as the selection arrives
 - [x] 🎧 **Last.fm scrobbling** - signed requests, position-based counting so a
   pause is not a listen, now-playing and loves, all opt-in
-- [x] 🟢 **Spotify** - account link in your browser, your playlists in Library,
+- [x] 🟢 **Spotify** - sign-in on Spotify's own page inside the app, your playlists in Library,
   Spotify's own recommendations on Home, and opt-in animated Canvas covers
 - [x] 💬 **Discord rich presence** - gateway presence with a template line, up to
   two buttons and a chosen status
@@ -404,7 +407,6 @@ Nothing secret is committed. `app/build.gradle.kts` reads, in order,
 | Key | Needed for |
 | --- | --- |
 | 🎧 `LASTFM_API_KEY` · `LASTFM_API_SECRET` | Last.fm scrobbling and loves |
-| 🟢 `SPOTIFY_CLIENT_ID` | Spotify login, playlists, recommendations and Canvas |
 | 💬 `DISCORD_APP_ID` | Discord rich presence |
 | ▶️ `YOUTUBE_API_KEY` | Official YouTube search, Home and Trending |
 | ▶️ `YOUTUBE_OAUTH_CLIENT_ID` | Optional Google Sign-In |
@@ -413,9 +415,10 @@ Nothing secret is committed. `app/build.gradle.kts` reads, in order,
 > Without any of them the app is complete: the integrations screen says "Not
 > configured in this build" instead of failing, and every other feature works.
 > The Last.fm shared secret has to ship inside the APK to sign requests (the same
-> constraint any Last.fm client has); Spotify and Discord need only a public
-> client ID. Register the redirect URIs `spartial://oauth/spotify` and
-> `spartial://oauth/discord` with each provider.
+> constraint any Last.fm client has); Discord needs only a public client ID.
+> Spotify needs no key at all: the app signs in on Spotify's own page and keeps
+> the web session cookie, which is unofficial (see [SPOTIFY.md](SPOTIFY.md)).
+> Register the redirect URI `spartial://oauth/discord` with Discord.
 
 Without keys the app still runs: Home shows the placeholder catalogue, the local
 source works if you grant audio permission, and Settings explains what is
@@ -473,6 +476,7 @@ modelled on another project, code comments say so. They deserve the credit:
 | --- | --- | --- |
 | [Glossy](https://github.com/JAY01-CYBER/Glossy) | GPL-3.0 | InnerTube request shape, WebView sign-in study (not copied, not used), the infinite queue's `next`-based continuation, the lyrics source race, the "Auto-sync with account" design, and the shape of the Last.fm / Discord integration screens |
 | [BitChord](https://github.com/kushagrasinghx/BitChord) | GPL-3.0 | The Spotify Canvas mechanics: harvesting the token the web player mints for itself instead of forging one, the client-token mint, and the Pathfinder / `canvaz-cache` lookup with its protobuf field numbers |
+| [BeatWave](https://github.com/vortexapps67/BeatWave) | GPL-3.0 | The Spotify web-session sign-in: the in-app WebView login that captures the `sp_dc` cookie and reuses the token the web player mints for itself, so playlists need no Spotify app registration |
 | [Metrolist](https://github.com/MetrolistGroup/Metrolist) | GPL-3.0 | InnerTube protocol and Listen Together reference |
 | InnerTune / OuterTune | GPL-3.0 | InnerTube protocol reference |
 | [ArchiveTune](https://github.com/rukamori/ArchiveTune) | GPL-3.0 | Upstream project acknowledged by the maintainer; no direct code reuse is claimed here |

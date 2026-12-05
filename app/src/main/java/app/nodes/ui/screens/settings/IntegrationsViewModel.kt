@@ -16,7 +16,6 @@ import app.nodes.core.integrations.IntegrationRedirect
 import app.nodes.core.integrations.IntegrationService
 import app.nodes.core.integrations.IntegrationSettings
 import app.nodes.core.integrations.IntegrationVault
-import app.nodes.core.integrations.Pkce
 import app.nodes.core.integrations.lastfm.LastFmClient
 import app.nodes.core.integrations.spotify.SpotifyApi
 import app.nodes.core.integrations.spotify.SpotifyTrack
@@ -58,7 +57,6 @@ class IntegrationsViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(IntegrationsUiState())
     val state = _state.asStateFlow()
-    private var verifier: String? = null
     private var lastFmAuthToken: String? = null
 
     init {
@@ -82,14 +80,63 @@ class IntegrationsViewModel @Inject constructor(
         _state.update { current ->
             current.copy(
                 lastFmConnected = vault.read(IntegrationService.LASTFM, "session") != null,
-                spotifyConnected = _state.value.settings.spotifyConnected &&
-                    vault.read(IntegrationService.SPOTIFY, "refresh") != null,
+                spotifyConnected = _state.value.settings.spotifyConnected && spotify.isConnected(),
             )
         }
     }
 
-    fun setSpotifyClientId(value: String) = viewModelScope.launch {
-        prefs.setSpotifyClientId(value.trim())
+    /** The password route: Last.fm's own auth.getMobileSession, sent once over HTTPS. */
+    fun connectLastFmPassword(username: String, password: String) {
+        if (!lastFm.isConfigured) {
+            _state.update { it.copy(error = "Last.fm API credentials are not configured in this build.") }
+            return
+        }
+        if (username.isBlank() || password.isBlank()) {
+            _state.update { it.copy(error = "Enter your Last.fm username and password.") }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null, message = null) }
+            lastFm.mobileSession(username.trim(), password).fold(
+                onSuccess = { session ->
+                    val stored = vault.save(IntegrationService.LASTFM, "session", session.key)
+                    if (stored) prefs.setLastFm(session.username)
+                    _state.update {
+                        it.copy(busy = false, error = if (stored) null else "Encrypted storage is unavailable.")
+                    }
+                    refreshConnectionState()
+                },
+                onFailure = {
+                    _state.update { it.copy(busy = false, error = "Last.fm sign-in failed. Check the username and password.") }
+                },
+            )
+        }
+    }
+
+    fun connectSpotify() {
+        // The Spotify web session needs no app registration: the listener signs
+        // in on Spotify's own page inside the app and the session cookie is
+        // kept encrypted. Unofficial; it can break without notice.
+        _state.update {
+            it.copy(authUrl = SpotifyApi.WEB_LOGIN, authService = IntegrationService.SPOTIFY, error = null, message = null)
+        }
+    }
+
+    /** Called by the in-app sign-in page once Spotify's own web session appears. */
+    fun onSpotifyWebSession() = viewModelScope.launch {
+        _state.update { it.copy(busy = true, authUrl = null, authService = null, error = null) }
+        val account = if (spotify.captureWebSession()) spotify.accountName() else null
+        if (account == null) {
+            spotify.disconnect()
+            prefs.disconnectSpotify()
+            _state.update {
+                it.copy(busy = false, spotifyConnected = false, error = "Spotify sign-in failed. Please sign in again.")
+            }
+            return@launch
+        }
+        prefs.setSpotifyConnected(account)
+        _state.update { it.copy(busy = false, spotifyConnected = true) }
+        loadPlaylists()
     }
 
     fun connectLastFm() {
@@ -115,25 +162,6 @@ class IntegrationsViewModel @Inject constructor(
         }
     }
 
-    fun connectSpotify() {
-        val clientId = _state.value.settings.spotifyClientId.trim()
-        if (clientId.isBlank()) {
-            _state.update { it.copy(error = "Enter your Spotify app Client ID first.") }
-            return
-        }
-        val state = redirect.begin(IntegrationService.SPOTIFY)
-        val pkceVerifier = Pkce.randomVerifier()
-        verifier = pkceVerifier
-        _state.update {
-            it.copy(
-                authUrl = spotify.authorizeUrl(clientId, state, pkceVerifier),
-                authService = IntegrationService.SPOTIFY,
-                error = null,
-                message = null,
-            )
-        }
-    }
-
     /** Called by the in-app sign-in page when it reaches a spartial:// callback. */
     fun onBrowserRedirect(uri: Uri) {
         val accepted = redirect.accept(uri)
@@ -148,59 +176,33 @@ class IntegrationsViewModel @Inject constructor(
 
     fun cancelAuth() {
         redirect.cancel(IntegrationService.LASTFM)
-        redirect.cancel(IntegrationService.SPOTIFY)
-        verifier = null
         lastFmAuthToken = null
         _state.update { it.copy(authUrl = null, authService = null) }
     }
 
     private fun handleRedirect(callback: IntegrationCallback) {
+        if (callback.service != IntegrationService.LASTFM) return
         val error = callback.uri.getQueryParameter("error")
         if (error != null) {
-            verifier = null
             _state.update { it.copy(busy = false, error = "Authorization was declined.") }
             return
         }
-        when (callback.service) {
-            IntegrationService.LASTFM -> {
-                val token = callback.uri.getQueryParameter("token") ?: return
-                if (token != lastFmAuthToken) return
-                lastFmAuthToken = null
-                viewModelScope.launch {
-                    _state.update { it.copy(busy = true, error = null) }
-                    lastFm.getSession(token).fold(
-                        onSuccess = { session ->
-                            val stored = vault.save(IntegrationService.LASTFM, "session", session.key)
-                            if (stored) prefs.setLastFm(session.username)
-                            _state.update {
-                                it.copy(busy = false, error = if (stored) null else "Encrypted storage is unavailable.")
-                            }
-                            refreshConnectionState()
-                        },
-                        onFailure = { _state.update { it.copy(busy = false, error = "Last.fm sign-in failed.") } },
-                    )
-                }
-            }
-            IntegrationService.SPOTIFY -> {
-                val code = callback.uri.getQueryParameter("code") ?: return
-                val codeVerifier = verifier ?: return
-                verifier = null
-                val clientId = _state.value.settings.spotifyClientId
-                viewModelScope.launch {
-                    _state.update { it.copy(busy = true, error = null) }
-                    val connected = spotify.exchange(clientId, code, codeVerifier)
-                    val account = if (connected) spotify.accountName(clientId) else null
-                    if (connected && account != null) prefs.setSpotifyConnected(account)
+        val token = callback.uri.getQueryParameter("token") ?: return
+        if (token != lastFmAuthToken) return
+        lastFmAuthToken = null
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null) }
+            lastFm.getSession(token).fold(
+                onSuccess = { session ->
+                    val stored = vault.save(IntegrationService.LASTFM, "session", session.key)
+                    if (stored) prefs.setLastFm(session.username)
                     _state.update {
-                        it.copy(
-                            busy = false,
-                            spotifyConnected = connected,
-                            error = if (connected) null else "Spotify sign-in failed. Check your Client ID and redirect URI.",
-                        )
+                        it.copy(busy = false, error = if (stored) null else "Encrypted storage is unavailable.")
                     }
-                    if (connected) loadPlaylists()
-                }
-            }
+                    refreshConnectionState()
+                },
+                onFailure = { _state.update { it.copy(busy = false, error = "Last.fm sign-in failed.") } },
+            )
         }
     }
 
@@ -220,10 +222,8 @@ class IntegrationsViewModel @Inject constructor(
     fun setNowPlaying(value: Boolean) = viewModelScope.launch { prefs.setLastFmNowPlaying(value) }
 
     fun loadPlaylists() = viewModelScope.launch {
-        val clientId = _state.value.settings.spotifyClientId
         _state.update { it.copy(busy = true, error = null, message = null) }
-        val result = spotify.playlists(clientId)
-        result.fold(
+        spotify.playlists().fold(
             onSuccess = { rows ->
                 _state.update { it.copy(busy = false, playlists = rows.map { ImportedPlaylistChoice(it.id, it.name) }) }
             },
@@ -237,9 +237,8 @@ class IntegrationsViewModel @Inject constructor(
      * Spotify audio is played or downloaded.
      */
     fun importPlaylist(choice: ImportedPlaylistChoice) = viewModelScope.launch {
-        val clientId = _state.value.settings.spotifyClientId
         _state.update { it.copy(busy = true, error = null, message = null, importedCount = null) }
-        val remote = spotify.playlistTracks(clientId, choice.id).getOrElse {
+        val remote = spotify.playlistTracks(choice.id).getOrElse {
             _state.update { s -> s.copy(busy = false, error = "Could not read that Spotify playlist.") }
             return@launch
         }

@@ -6,12 +6,9 @@
 package app.nodes.core.integrations.spotify
 
 import android.net.Uri
-import app.nodes.core.integrations.IntegrationRedirect
+import android.webkit.CookieManager
 import app.nodes.core.integrations.IntegrationService
 import app.nodes.core.integrations.IntegrationVault
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -22,10 +19,21 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
+/**
+ * Spotify playlists through the listener's own Spotify web session.
+ *
+ * The listener signs in on Spotify's own page inside the app (see
+ * [app.nodes.ui.screens.settings.IntegrationLoginDialog]). The `sp_dc` session
+ * cookie that page sets is kept in [IntegrationVault] and exchanged for the
+ * short-lived token the web player mints for itself, so no Spotify app
+ * registration or Client ID is needed. This path is unofficial, outside the
+ * Spotify Web API terms, and can break at any time. Only playlist metadata is
+ * read: no audio is streamed, downloaded or re-encoded, and no value read from
+ * the vault is ever logged.
+ */
 @Singleton
 class SpotifyApi @Inject constructor(
     private val http: OkHttpClient,
@@ -33,77 +41,50 @@ class SpotifyApi @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun authorizeUrl(clientId: String, state: String, verifier: String): String =
-        Uri.parse(AUTHORIZE).buildUpon()
-            .appendQueryParameter("client_id", clientId)
-            .appendQueryParameter("response_type", "code")
-            .appendQueryParameter("redirect_uri", IntegrationRedirect.SPOTIFY_REDIRECT)
-            .appendQueryParameter("code_challenge_method", "S256")
-            .appendQueryParameter("code_challenge", challenge(verifier))
-            .appendQueryParameter("state", state)
-            .appendQueryParameter("scope", "playlist-read-private playlist-read-collaborative")
-            .build().toString()
+    @Volatile
+    private var cachedToken: String? = null
 
-    suspend fun exchange(clientId: String, code: String, verifier: String): Boolean = withContext(Dispatchers.IO) {
-        tokenRequest(clientId, FormBody.Builder()
-            .add("grant_type", "authorization_code").add("code", code)
-            .add("redirect_uri", IntegrationRedirect.SPOTIFY_REDIRECT)
-            .add("client_id", clientId).add("code_verifier", verifier).build())
-    }
+    @Volatile
+    private var cachedTokenExpiry: Long = 0L
 
-    private suspend fun refresh(clientId: String): Boolean {
-        val refresh = vault.read(IntegrationService.SPOTIFY, "refresh") ?: return false
-        return tokenRequest(clientId, FormBody.Builder()
-            .add("grant_type", "refresh_token").add("refresh_token", refresh)
-            .add("client_id", clientId).build())
-    }
-
-    private suspend fun tokenRequest(clientId: String, body: FormBody): Boolean = runCatching {
-        val req = Request.Builder().url(TOKEN).post(body).build()
-        http.newCall(req).execute().use { response ->
-            val root = runCatching { json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject }.getOrNull()
-                ?: return@use false
-            if (!response.isSuccessful) return@use false
-            val access = root.text("access_token") ?: return@use false
-            val refresh = root.text("refresh_token") ?: vault.read(IntegrationService.SPOTIFY, "refresh")
-                ?: return@use false
-            val expiry = System.currentTimeMillis() + (root.long("expires_in") ?: 3600L) * 1000L
-            val oldValues = listOf("client_id", "access", "refresh", "expires_at", "account")
-                .map { name -> name to vault.read(IntegrationService.SPOTIFY, name) }
-            val values = buildList {
-                add("client_id" to clientId); add("access" to access)
-                add("refresh" to refresh); add("expires_at" to expiry.toString())
-                oldValues.firstOrNull { it.first == "account" }?.second?.let { add("account" to it) }
-            }
-            val saved = values.all { (name, value) -> vault.save(IntegrationService.SPOTIFY, name, value) }
-            if (!saved) {
-                vault.clearService(IntegrationService.SPOTIFY)
-                oldValues.forEach { (name, value) -> value?.let { vault.save(IntegrationService.SPOTIFY, name, it) } }
-            }
-            saved
-        }
-    }.getOrDefault(false)
-
-    suspend fun accountName(clientId: String): String? = apiObject(clientId, "/v1/me")?.let {
-        (it.text("display_name") ?: it.text("id") ?: "Spotify").also {
-            vault.save(IntegrationService.SPOTIFY, "account", it)
-        }
-    }
+    /** True once a web session cookie is stored for this listener. */
+    fun isConnected(): Boolean = vault.read(IntegrationService.SPOTIFY, "web_session") != null
 
     fun storedAccountName(): String? = vault.read(IntegrationService.SPOTIFY, "account")
 
-    suspend fun isConnected(clientId: String): Boolean =
-        vault.read(IntegrationService.SPOTIFY, "client_id") == clientId &&
-            vault.read(IntegrationService.SPOTIFY, "refresh") != null
+    /** Stores the session cookie set by the in-app sign-in page. Call from the main thread. */
+    fun captureWebSession(): Boolean {
+        val value = sessionCookie() ?: return false
+        return vault.save(IntegrationService.SPOTIFY, "web_session", value)
+    }
+
+    /** Deletes the stored session and the cookie itself. Call from the main thread. */
+    fun disconnect(): Boolean {
+        runCatching {
+            CookieManager.getInstance().apply {
+                setCookie(COOKIE_URL, "sp_dc=; Max-Age=0; Path=/; Domain=.spotify.com")
+                flush()
+            }
+        }
+        cachedToken = null
+        cachedTokenExpiry = 0L
+        return vault.clearService(IntegrationService.SPOTIFY)
+    }
+
+    suspend fun accountName(): String? = apiObject("/v1/me")?.let {
+        (it.text("display_name") ?: it.text("id") ?: "Spotify").also { name ->
+            vault.save(IntegrationService.SPOTIFY, "account", name)
+        }
+    }
 
     /** Fully follows Spotify pagination; limits are clamped to service-supported values. */
-    suspend fun playlists(clientId: String): Result<List<SpotifyPlaylist>> {
-        if (!isConnected(clientId)) return Result.failure(IllegalStateException("not_connected"))
+    suspend fun playlists(): Result<List<SpotifyPlaylist>> {
+        if (!isConnected()) return Result.failure(IllegalStateException("not_connected"))
         return withContext(Dispatchers.IO) { runCatching {
         val result = mutableListOf<SpotifyPlaylist>()
         var path: String? = "/v1/me/playlists?limit=50"
         while (path != null) {
-            val page = apiObject(clientId, path) ?: error("Spotify playlist request failed")
+            val page = apiObject(path) ?: error("Spotify playlist request failed")
             page["items"]?.jsonArray.orEmpty().forEach { value ->
                 val p = value.jsonObject
                 val id = p.text("id") ?: return@forEach
@@ -121,13 +102,13 @@ class SpotifyApi @Inject constructor(
     }
 
     /** February 2026 playlist API response shape: `items[].item`. */
-    suspend fun playlistTracks(clientId: String, playlistId: String): Result<List<SpotifyTrack>> {
-        if (!isConnected(clientId)) return Result.failure(IllegalStateException("not_connected"))
+    suspend fun playlistTracks(playlistId: String): Result<List<SpotifyTrack>> {
+        if (!isConnected()) return Result.failure(IllegalStateException("not_connected"))
         return withContext(Dispatchers.IO) { runCatching {
         val result = mutableListOf<SpotifyTrack>()
         var path: String? = "/v1/playlists/${Uri.encode(playlistId)}/items?limit=100"
         while (path != null) {
-            val page = apiObject(clientId, path) ?: error("Spotify playlist request failed")
+            val page = apiObject(path) ?: error("Spotify playlist request failed")
             page["items"]?.jsonArray.orEmpty().forEach { entry ->
                 val item = entry.jsonObject["item"]?.jsonObject ?: return@forEach
                 val title = item.text("name") ?: return@forEach
@@ -147,39 +128,74 @@ class SpotifyApi @Inject constructor(
         (uri.encodedPath + (uri.encodedQuery?.let { "?$it" } ?: ""))
     }.getOrNull()
 
-    private suspend fun apiObject(clientId: String, path: String): JsonObject? = withContext(Dispatchers.IO) {
+    private suspend fun apiObject(path: String): JsonObject? = withContext(Dispatchers.IO) {
         if (!path.startsWith("/") || path.startsWith("//")) return@withContext null
-        if (vault.read(IntegrationService.SPOTIFY, "client_id") != clientId) return@withContext null
-        val expires = vault.read(IntegrationService.SPOTIFY, "expires_at")?.toLongOrNull() ?: 0L
-        var access = vault.read(IntegrationService.SPOTIFY, "access")
-        if (access == null || expires < System.currentTimeMillis() + 60_000L) {
-            if (!refresh(clientId)) return@withContext null
-            access = vault.read(IntegrationService.SPOTIFY, "access") ?: return@withContext null
-        }
-        suspend fun doRequest(token: String) = withContext(Dispatchers.IO) {
+        suspend fun request(token: String) = withContext(Dispatchers.IO) {
             runCatching {
                 val req = Request.Builder().url("https://api.spotify.com$path")
-                    .header("Authorization", "Bearer $token").build()
+                    .header("Authorization", "Bearer $token").header("User-Agent", USER_AGENT).build()
                 http.newCall(req).execute().use { r ->
-                    if (r.code == 401 || !r.isSuccessful) null
+                    if (!r.isSuccessful) null
                     else runCatching { json.parseToJsonElement(r.body?.string().orEmpty()).jsonObject }.getOrNull()
                 }
             }.getOrNull()
         }
-        doRequest(access!!)?.let { return@withContext it }
-        if (!refresh(clientId)) return@withContext null
-        access = vault.read(IntegrationService.SPOTIFY, "access") ?: return@withContext null
-        doRequest(access)
+        val first = accessToken()?.let { request(it) }
+        if (first != null) return@withContext first
+        // A rejected token is often just stale: mint a fresh one and try once more.
+        cachedToken = null
+        cachedTokenExpiry = 0L
+        accessToken()?.let { request(it) }
     }
 
-    fun disconnect(): Boolean = vault.clearService(IntegrationService.SPOTIFY)
+    /** The web player's own short-lived token, minted from the stored session cookie. */
+    private suspend fun accessToken(): String? = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        cachedToken?.takeIf { cachedTokenExpiry > now + 60_000L }?.let { return@withContext it }
+        val session = vault.read(IntegrationService.SPOTIFY, "web_session") ?: return@withContext null
+        runCatching {
+            val req = Request.Builder().url(TOKEN_URL)
+                .header("Cookie", "sp_dc=$session")
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "application/json")
+                .build()
+            http.newCall(req).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val root = runCatching { json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject }
+                    .getOrNull() ?: return@use null
+                val token = root.text("accessToken")?.takeIf(String::isNotBlank) ?: return@use null
+                cachedToken = token
+                cachedTokenExpiry = root.long("accessTokenExpirationTimestampMs") ?: (now + 3_600_000L)
+                token
+            }
+        }.getOrNull()
+    }
 
     private fun JsonObject.text(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull
     private fun JsonObject.long(key: String): Long? = text(key)?.toLongOrNull()
 
-    private companion object {
-        const val AUTHORIZE = "https://accounts.spotify.com/authorize"
-        const val TOKEN = "https://accounts.spotify.com/api/token"
+    companion object {
+        private const val COOKIE_URL = "https://open.spotify.com"
+        private const val TOKEN_URL =
+            "https://open.spotify.com/get_access_token?reason=transport&productType=web_player"
+        private const val USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+
+        /** Where the listener signs in on Spotify's own page, inside the app. */
+        const val WEB_LOGIN = "https://accounts.spotify.com/login"
+
+        /** True while the in-app sign-in page holds a Spotify session cookie. */
+        fun hasWebSessionCookie(): Boolean = sessionCookie() != null
+
+        /** The listener's `sp_dc` session cookie, or null. Read once and never logged. */
+        private fun sessionCookie(): String? = runCatching {
+            CookieManager.getInstance().getCookie(COOKIE_URL).orEmpty()
+                .split(';')
+                .map(String::trim)
+                .firstOrNull { it.startsWith("sp_dc=") }
+                ?.removePrefix("sp_dc=")
+                ?.takeIf(String::isNotBlank)
+        }.getOrNull()
     }
 }
 
@@ -193,11 +209,3 @@ data class SpotifyPlaylist(
     val isMadeForYou: Boolean get() = ownerId == "spotify"
 }
 data class SpotifyTrack(val title: String, val artist: String, val album: String?, val durationMs: Long)
-
-internal fun spotifyVerifier(): String {
-    val bytes = ByteArray(64).also(SecureRandom()::nextBytes)
-    return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-}
-
-internal fun challenge(verifier: String): String = Base64.getUrlEncoder().withoutPadding()
-    .encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
