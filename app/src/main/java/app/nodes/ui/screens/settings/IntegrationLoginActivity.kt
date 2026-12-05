@@ -6,7 +6,11 @@
 package app.nodes.ui.screens.settings
 
 import android.annotation.SuppressLint
+import android.graphics.Color
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
@@ -14,37 +18,14 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.activity.OnBackPressedCallback
 import app.nodes.R
 import app.nodes.core.integrations.IntegrationRedirect
 import app.nodes.core.integrations.IntegrationService
 import app.nodes.core.integrations.spotify.SpotifyApi
-import app.nodes.ui.components.PageHeader
-import app.nodes.ui.theme.SpartialBlack
-import app.nodes.ui.theme.SpartialTheme
-import app.nodes.ui.theme.SpartialWhite
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -53,19 +34,22 @@ const val LOGIN_EXTRA_URL = "app.nodes.integration.LOGIN_URL"
 const val LOGIN_EXTRA_SERVICE = "app.nodes.integration.LOGIN_SERVICE"
 
 /**
- * The sign-in page in its own activity window.
+ * The sign-in page in its own activity window, on plain Android views.
  *
- * Every in-window hosting was tried first, and on some devices each left the
- * page unpainted: a dialog window grey-screens, and an overlay inside the
- * activity's composition loads the page but composites nothing. A dedicated
- * activity - the shape the reference players use for their OAuth pages - owns
- * the whole screen, its own window, and has nothing layered over the page.
+ * Every host was tried before this and on some devices each left the page
+ * unpainted: a dialog window grey-screened, an overlay inside the activity's
+ * composition loaded the page but composited nothing, and a Compose-hosted
+ * page in a dedicated activity behaved the same even though the Compose
+ * content around it drew fine. This activity therefore has no Compose in it
+ * at all - a [android.widget.LinearLayout], a header, a status line and the
+ * [WebView], exactly the view hierarchy a classic Android login hosts - so
+ * no interop layer stands between the page and the screen.
  *
- * The page's outcome is reported through the result and the process-global
- * cookie store, not through this activity's state: a `spartial://` callback is
- * fed straight into [IntegrationRedirect] (the shared Integrations view model
- * is still alive on the back stack and consumes it), and a finished Spotify
- * web session leaves its cookie for the caller to capture on return.
+ * The outcome is reported through the result and the process-global cookie
+ * store, not through this activity's state: a `spartial://` callback is fed
+ * straight into [IntegrationRedirect] (the shared Integrations view model is
+ * still alive on the back stack and consumes it), and a finished Spotify web
+ * session leaves its cookie for the caller to capture on return.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @AndroidEntryPoint
@@ -74,8 +58,11 @@ class IntegrationLoginActivity : ComponentActivity() {
     @Inject
     lateinit var redirect: IntegrationRedirect
 
-    /** The page's own view, for back-key history and renderer cleanup. */
+    /** The page's own view, for back-key history. */
     private var webView: WebView? = null
+
+    /** One line under the header: what the page is doing, always. */
+    private lateinit var statusLine: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,199 +72,143 @@ class IntegrationLoginActivity : ComponentActivity() {
             return
         }
         val isSpotify = intent.getStringExtra(LOGIN_EXTRA_SERVICE) == IntegrationService.SPOTIFY.key
-        val titleRes = if (isSpotify) R.string.integrations_spotify_dialog_title else R.string.integrations_lastfm_dialog_title
+        val titleRes = if (isSpotify) {
+            R.string.integrations_spotify_dialog_title
+        } else {
+            R.string.integrations_lastfm_dialog_title
+        }
 
-        setContent {
-            SpartialTheme {
-                val title = stringResource(titleRes)
-                var failure by remember { mutableStateOf<String?>(null) }
-                var loading by remember { mutableStateOf(true) }
-                // What the page itself says, once it has loaded: the first
-                // characters of its own text. A login form, an access-denied
-                // notice and an empty shell each read differently here, so a
-                // dark surface can never again be the only symptom.
-                var pageText by remember { mutableStateOf<String?>(null) }
-                var currentUrl by remember { mutableStateOf<String?>(null) }
-                LaunchedEffect(url) {
-                    kotlinx.coroutines.delay(20_000L)
-                    if (loading) {
-                        failure = "[timeout] still loading after 20s: ${currentUrl ?: url}"
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+
+        val cancel = TextView(this).apply {
+            text = getString(R.string.integrations_cancel)
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setPadding(dp(16), dp(12), dp(8), dp(12))
+            setOnClickListener { finish() }
+        }
+        val title = TextView(this).apply {
+            text = getString(titleRes)
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(28), dp(16), dp(8))
+            addView(cancel)
+            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        statusLine = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(dp(16), dp(4), dp(16), dp(8))
+            text = getString(R.string.integrations_page_loading)
+        }
+        val page = WebView(this).apply {
+            val web = this
+            setBackgroundColor(Color.WHITE)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.userAgentString = USER_AGENT
+            CookieManager.getInstance().apply {
+                setAcceptCookie(true)
+                setAcceptThirdPartyCookies(web, true)
+            }
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val uri = request.url
+                    if (uri.scheme == IntegrationRedirect.SCHEME) {
+                        redirect.accept(uri)
+                        setResult(RESULT_OK)
+                        finish()
+                        return true
+                    }
+                    // Only the service's https pages load here; every other scheme is blocked.
+                    return uri.scheme != "https"
+                }
+
+                override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    statusLine.text = getString(R.string.integrations_page_loading) + " " + (url ?: "")
+                }
+
+                override fun onPageFinished(view: WebView, url: String?) {
+                    super.onPageFinished(view, url)
+                    view.evaluateJavascript(
+                        "(function(){return document.body ? " +
+                            "document.body.innerText.slice(0,220) : 'NO BODY';})()",
+                    ) { result ->
+                        val text = result
+                            ?.removeSurrounding("\"")
+                            ?.replace("\\n", " ")
+                            ?.replace("\\\"", "\"")
+                            ?.trim()
+                            .orEmpty()
+                        statusLine.text = getString(R.string.integrations_page_loaded, text)
+                    }
+                    if (isSpotify && SpotifyApi.hasWebSessionCookie()) {
+                        // The session is in the process-global cookie store;
+                        // the caller captures it on return.
+                        setResult(RESULT_OK)
+                        finish()
                     }
                 }
-                BackHandler {
-                    val page = webView
-                    if (page?.canGoBack() == true) page.goBack() else finish()
-                }
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .background(SpartialBlack),
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?,
                 ) {
-                    PageHeader(title = title, back = { finish() })
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    ) {
-                        AndroidView(
-                            modifier = Modifier.fillMaxSize(),
-                            factory = { host ->
-                                WebView(host).apply {
-                                    webView = this
-                                    // White, so an undrawn surface is never
-                                    // mistaken for a dark page.
-                                    setBackgroundColor(android.graphics.Color.WHITE)
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    settings.userAgentString = USER_AGENT
-                                    val web = this
-                                    CookieManager.getInstance().apply {
-                                        setAcceptCookie(true)
-                                        setAcceptThirdPartyCookies(web, true)
-                                    }
-                                    webViewClient = object : WebViewClient() {
-                                        override fun shouldOverrideUrlLoading(
-                                            view: WebView,
-                                            request: WebResourceRequest,
-                                        ): Boolean {
-                                            val uri = request.url
-                                            if (uri.scheme == IntegrationRedirect.SCHEME) {
-                                                redirect.accept(uri)
-                                                setResult(RESULT_OK)
-                                                finish()
-                                                return true
-                                            }
-                                            // Only the service's https pages load here; every other scheme is blocked.
-                                            return uri.scheme != "https"
-                                        }
+                    if (request?.isForMainFrame != true) return
+                    statusLine.text = error?.description?.toString()
+                        ?.let { getString(R.string.integrations_page_failed) + " ($it)" }
+                        ?: getString(R.string.integrations_page_failed)
+                }
 
-                                        override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                                            super.onPageStarted(view, url, favicon)
-                                            currentUrl = url
-                                            loading = true
-                                        }
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceResponse?,
+                ) {
+                    val code = error?.statusCode ?: 0
+                    if (request?.isForMainFrame != true || code < 400) return
+                    statusLine.text = getString(R.string.integrations_page_failed) + " (HTTP $code)"
+                }
 
-                                        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                                            super.doUpdateVisitedHistory(view, url, isReload)
-                                            if (url != null) currentUrl = url
-                                        }
-
-                                        override fun onPageFinished(view: WebView, url: String?) {
-                                            super.onPageFinished(view, url)
-                                            loading = false
-                                            view.evaluateJavascript(
-                                                "(function(){return document.body ? " +
-                                                    "document.body.innerText.slice(0,220) : 'NO BODY';})()",
-                                            ) { result ->
-                                                pageText = result
-                                                    ?.removeSurrounding("\"")
-                                                    ?.replace("\\n", " ")
-                                                    ?.replace("\\\"", "\"")
-                                                    ?.trim()
-                                                    ?.takeIf(String::isNotBlank)
-                                            }
-                                            if (isSpotify && SpotifyApi.hasWebSessionCookie()) {
-                                                // The session is in the process-global cookie
-                                                // store; the caller captures it on return.
-                                                setResult(RESULT_OK)
-                                                finish()
-                                            }
-                                        }
-
-                                        override fun onReceivedError(
-                                            view: WebView?,
-                                            request: WebResourceRequest?,
-                                            error: WebResourceError?,
-                                        ) {
-                                            if (request?.isForMainFrame != true) return
-                                            loading = false
-                                            failure = error?.description?.toString()
-                                                ?.let { "${host.getString(R.string.integrations_page_failed)} ($it)" }
-                                                ?: host.getString(R.string.integrations_page_failed)
-                                        }
-
-                                        override fun onReceivedHttpError(
-                                            view: WebView?,
-                                            request: WebResourceRequest?,
-                                            error: WebResourceResponse?,
-                                        ) {
-                                            val code = error?.statusCode ?: 0
-                                            if (request?.isForMainFrame != true || code < 400) return
-                                            loading = false
-                                            failure = "${host.getString(R.string.integrations_page_failed)} (HTTP $code)"
-                                        }
-
-                                        override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
-                                            webView = null
-                                            loading = false
-                                            failure = host.getString(R.string.integrations_page_failed)
-                                            return true
-                                        }
-                                    }
-                                    loadUrl(url)
-                                }
-                            },
-                            update = {},
-                            onRelease = { view ->
-                                if (webView === view) webView = null
-                                view.destroy()
-                            },
-                        )
-                        if (loading && failure == null) {
-                            LinearProgressIndicator(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.TopCenter),
-                            )
-                        }
-                        failure?.let { message ->
-                            Surface(
-                                color = SpartialBlack.copy(alpha = 0.85f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.TopCenter),
-                            ) {
-                                Text(
-                                    text = message,
-                                    color = SpartialWhite,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                )
-                            }
-                        }
-                        if (!loading && failure == null) {
-                            Surface(
-                                color = SpartialBlack.copy(alpha = 0.85f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.TopCenter),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.integrations_page_loaded, pageText.orEmpty()),
-                                    color = SpartialWhite,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                )
-                            }
-                        } else if (loading && failure == null) {
-                            Surface(
-                                color = SpartialBlack.copy(alpha = 0.85f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.TopCenter),
-                            ) {
-                                Text(
-                                    text = "Loading: ${currentUrl ?: url}",
-                                    color = SpartialWhite,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                )
-                            }
-                        }
-                    }
+                override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                    webView = null
+                    statusLine.text = getString(R.string.integrations_page_failed) + " (renderer)"
+                    return true
                 }
             }
+            loadUrl(url)
         }
+        webView = page
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+            addView(header, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+            addView(statusLine, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+            addView(page, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
+            ))
+        }
+        setContentView(root)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val current = webView
+                if (current?.canGoBack() == true) current.goBack() else finish()
+            }
+        })
     }
 
     /**
