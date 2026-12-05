@@ -197,9 +197,6 @@ class IntegrationLoginActivity : ComponentActivity() {
                     retryCaptureBeforeBlocking(view)
                     return true
                 }
-                // The session can appear during another authentication
-                // navigation too; check before letting the next page load.
-                if (isSpotifyLogin && finishIfSessionCaptured()) return true
                 // Only the service's https pages load here; every other scheme is blocked.
                 return uri.scheme != "https"
             }
@@ -208,11 +205,6 @@ class IntegrationLoginActivity : ComponentActivity() {
                 super.onPageStarted(view, url, favicon)
                 statusLine.visibility = android.view.View.GONE
                 statusLine.setOnClickListener(null)
-            }
-
-            override fun onPageFinished(view: WebView, url: String?) {
-                super.onPageFinished(view, url)
-                finishIfSessionCaptured()
             }
 
             override fun onReceivedError(
