@@ -115,7 +115,8 @@ class IntegrationLoginActivity : ComponentActivity() {
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(dp(16), dp(4), dp(16), dp(8))
-            text = getString(R.string.integrations_page_loading)
+            // Quiet while everything works: the line only speaks on failure.
+            visibility = android.view.View.GONE
         }
         val page = buildWebView(url)
         webView = page
@@ -193,23 +194,11 @@ class IntegrationLoginActivity : ComponentActivity() {
 
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(view, url, favicon)
-                statusLine.text = getString(R.string.integrations_page_loading) + " " + (url ?: "")
+                statusLine.visibility = android.view.View.GONE
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
-                view.evaluateJavascript(
-                    "(function(){return document.body ? " +
-                        "document.body.innerText.slice(0,220) : 'NO BODY';})()",
-                ) { result ->
-                    val text = result
-                        ?.removeSurrounding("\"")
-                        ?.replace("\\n", " ")
-                        ?.replace("\\\"", "\"")
-                        ?.trim()
-                        .orEmpty()
-                    statusLine.text = getString(R.string.integrations_page_loaded, text)
-                }
                 finishIfSessionCaptured()
             }
 
@@ -222,6 +211,7 @@ class IntegrationLoginActivity : ComponentActivity() {
                 statusLine.text = error?.description?.toString()
                     ?.let { getString(R.string.integrations_page_failed) + " ($it)" }
                     ?: getString(R.string.integrations_page_failed)
+                statusLine.visibility = android.view.View.VISIBLE
             }
 
             override fun onReceivedHttpError(
@@ -232,6 +222,7 @@ class IntegrationLoginActivity : ComponentActivity() {
                 val code = error?.statusCode ?: 0
                 if (request?.isForMainFrame != true || code < 400) return
                 statusLine.text = getString(R.string.integrations_page_failed) + " (HTTP $code)"
+                statusLine.visibility = android.view.View.VISIBLE
             }
 
             override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
@@ -248,7 +239,7 @@ class IntegrationLoginActivity : ComponentActivity() {
                     fresh,
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
                 )
-                statusLine.text = getString(R.string.integrations_page_loading)
+                statusLine.visibility = android.view.View.GONE
                 return true
             }
         }

@@ -687,8 +687,6 @@
     <string name="integrations_open_in_browser">Open in browser</string>
     <string name="integrations_auth_note">Both routes keep only the session key, encrypted here. The sign-in page is Last.fm\'s own and returns only its code; the password route sends your details once over HTTPS to Last.fm and never stores them.</string>
     <string name="integrations_page_failed">The page could not load. Check your connection, or open it in your browser instead.</string>
-    <string name="integrations_page_loading">Loading the sign-in page…</string>
-    <string name="integrations_page_loaded">Loaded: %1$s</string>
     <string name="integrations_page_no_webview">This device has no usable WebView package, so the sign-in page cannot open here.</string>
     <string name="integrations_page_failed_password">The page could not load. Use the password sign-in instead.</string>
     <string name="integrations_credits">Spotify and Last.fm are trademarks of their owners. Spartial Music is not affiliated with, endorsed by, or sponsored by either service.</string>
