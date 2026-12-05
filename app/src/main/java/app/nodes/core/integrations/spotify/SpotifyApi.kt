@@ -191,7 +191,7 @@ class SpotifyApi @Inject constructor(
             "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
 
         /** Where the listener signs in on Spotify's own page, inside the app. */
-        const val WEB_LOGIN = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+        const val WEB_LOGIN = "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
 
         /** True while the in-app sign-in page holds a Spotify session cookie. */
         fun hasWebSessionCookie(): Boolean = sessionCookie() != null
