@@ -83,12 +83,11 @@ class IntegrationLoginActivity : ComponentActivity() {
             return
         }
         val isSpotify = intent.getStringExtra(LOGIN_EXTRA_SERVICE) == IntegrationService.SPOTIFY.key
-        val title = stringResource(
-            if (isSpotify) R.string.integrations_spotify_dialog_title else R.string.integrations_lastfm_dialog_title,
-        )
+        val titleRes = if (isSpotify) R.string.integrations_spotify_dialog_title else R.string.integrations_lastfm_dialog_title
 
         setContent {
             SpartialTheme {
+                val title = stringResource(titleRes)
                 var failure by mutableStateOf<String?>(null)
                 var loading by mutableStateOf(true)
                 BackHandler {

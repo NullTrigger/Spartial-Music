@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nodes.R
+import app.nodes.core.integrations.IntegrationService
 import app.nodes.ui.theme.SpartialGrey
 import app.nodes.ui.theme.SpartialGreyDim
 
