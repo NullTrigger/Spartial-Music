@@ -123,20 +123,22 @@ class IntegrationsViewModel @Inject constructor(
     }
 
     /** Called by the in-app sign-in page once Spotify's own web session appears. */
-    fun onSpotifyWebSession() = viewModelScope.launch {
-        _state.update { it.copy(busy = true, authUrl = null, authService = null, error = null) }
-        val account = if (spotify.captureWebSession()) spotify.accountName() else null
-        if (account == null) {
-            spotify.disconnect()
-            prefs.disconnectSpotify()
-            _state.update {
-                it.copy(busy = false, spotifyConnected = false, error = "Spotify sign-in failed. Please sign in again.")
+    fun onSpotifyWebSession() {
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, authUrl = null, authService = null, error = null) }
+            val account = if (spotify.captureWebSession()) spotify.accountName() else null
+            if (account == null) {
+                spotify.disconnect()
+                prefs.disconnectSpotify()
+                _state.update {
+                    it.copy(busy = false, spotifyConnected = false, error = "Spotify sign-in failed. Please sign in again.")
+                }
+                return@launch
             }
-            return@launch
+            prefs.setSpotifyConnected(account)
+            _state.update { it.copy(busy = false, spotifyConnected = true) }
+            loadPlaylists()
         }
-        prefs.setSpotifyConnected(account)
-        _state.update { it.copy(busy = false, spotifyConnected = true) }
-        loadPlaylists()
     }
 
     fun connectLastFm() {
