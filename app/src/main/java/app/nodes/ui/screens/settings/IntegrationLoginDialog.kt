@@ -7,8 +7,11 @@ package app.nodes.ui.screens.settings
 
 import android.annotation.SuppressLint
 import android.net.Uri
+import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Column
@@ -61,46 +64,67 @@ fun IntegrationLoginDialog(
     val currentCallback by rememberUpdatedState(onCallback)
     val currentSession by rememberUpdatedState(onWebSession)
     var failed by remember(url) { mutableStateOf(false) }
+    // The sign-in hosts answer an embedded WebView's own identity with a page
+    // that never renders - a grey sheet. The page is therefore offered a normal
+    // Chrome user agent, third-party cookies and an uncached load. Creation can
+    // also fail outright where no WebView package is present, so the whole
+    // block degrades to the failure message instead of the sheet.
     val webView = remember(url) {
-        WebView(context).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            webViewClient = object : WebViewClient() {
-                private var sessionReported = false
+        runCatching {
+            WebView(context).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.databaseEnabled = true
+                settings.userAgentString = CHROME_USER_AGENT
+                settings.cacheMode = WebSettings.LOAD_NO_CACHE
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                webViewClient = object : WebViewClient() {
+                    private var sessionReported = false
 
-                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                    val uri = request?.url ?: return true
-                    if (uri.scheme == IntegrationRedirect.SCHEME) {
-                        currentCallback(uri)
-                        return true
+                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                        val uri = request?.url ?: return true
+                        if (uri.scheme == IntegrationRedirect.SCHEME) {
+                            currentCallback(uri)
+                            return true
+                        }
+                        // Only the service's https pages load here; every other scheme is blocked.
+                        return uri.scheme != "https"
                     }
-                    // Only the service's https pages load here; every other scheme is blocked.
-                    return uri.scheme != "https"
-                }
 
-                private fun reportSession() {
-                    if (sessionReported) return
-                    if (currentSession == null || !SpotifyApi.hasWebSessionCookie()) return
-                    sessionReported = true
-                    currentSession?.invoke()
-                }
+                    private fun reportSession() {
+                        if (sessionReported) return
+                        if (currentSession == null || !SpotifyApi.hasWebSessionCookie()) return
+                        sessionReported = true
+                        currentSession?.invoke()
+                    }
 
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    reportSession()
-                }
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        reportSession()
+                    }
 
-                override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
-                    reportSession()
-                }
+                    override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                        reportSession()
+                    }
 
-                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
-                    if (request?.isForMainFrame == true) failed = true
+                    override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                        if (request?.isForMainFrame == true) failed = true
+                    }
+
+                    override fun onReceivedHttpError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        error: WebResourceResponse?,
+                    ) {
+                        // A blocked sign-in page answers 4xx with an empty
+                        // body; without this the sheet stays grey and silent.
+                        if (request?.isForMainFrame == true && (error?.statusCode ?: 0) >= 400) failed = true
+                    }
                 }
+                loadUrl(url)
             }
-            loadUrl(url)
-        }
+        }.getOrNull()
     }
-    DisposableEffect(webView) { onDispose { webView.destroy() } }
+    DisposableEffect(webView) { onDispose { webView?.destroy() } }
 
     Dialog(
         onDismissRequest = onCancel,
@@ -115,13 +139,24 @@ fun IntegrationLoginDialog(
                     TextButton(onClick = onCancel) { Text(stringResource(R.string.integrations_cancel)) }
                     Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp))
                 }
-                if (failed) Text(
+                if (failed || webView == null) Text(
                     stringResource(R.string.integrations_page_failed),
                     color = SpartialGreyDim,
                     modifier = Modifier.padding(16.dp),
                 )
-                AndroidView(factory = { webView }, modifier = Modifier.weight(1f).fillMaxWidth())
+                webView?.let { page ->
+                    AndroidView(factory = { page }, modifier = Modifier.weight(1f).fillMaxWidth())
+                }
             }
         }
     }
 }
+
+/**
+ * A plain Chrome identity. The WebView's own user agent carries "; wv", and
+ * the sign-in hosts treat that as a lesser browser and answer with a page that
+ * never paints.
+ */
+private const val CHROME_USER_AGENT =
+    "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) " +
+        "Chrome/124.0.0.0 Mobile Safari/537.36"
