@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -64,6 +65,12 @@ class IntegrationLoginActivity : ComponentActivity() {
     /** One line under the header: what the page is doing, always. */
     private lateinit var statusLine: TextView
 
+    /** The container the page sits in, so a dead renderer can be replaced. */
+    private lateinit var pageSlot: LinearLayout
+
+    private var loginUrl: String = ""
+    private var isSpotifyLogin: Boolean = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val url = intent.getStringExtra(LOGIN_EXTRA_URL)
@@ -77,6 +84,8 @@ class IntegrationLoginActivity : ComponentActivity() {
         } else {
             R.string.integrations_lastfm_dialog_title
         }
+        loginUrl = url
+        isSpotifyLogin = isSpotify
 
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
@@ -107,85 +116,7 @@ class IntegrationLoginActivity : ComponentActivity() {
             setPadding(dp(16), dp(4), dp(16), dp(8))
             text = getString(R.string.integrations_page_loading)
         }
-        val page = WebView(this).apply {
-            val web = this
-            setBackgroundColor(Color.WHITE)
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.userAgentString = USER_AGENT
-            CookieManager.getInstance().apply {
-                setAcceptCookie(true)
-                setAcceptThirdPartyCookies(web, true)
-            }
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    val uri = request.url
-                    if (uri.scheme == IntegrationRedirect.SCHEME) {
-                        redirect.accept(uri)
-                        setResult(RESULT_OK)
-                        finish()
-                        return true
-                    }
-                    // Only the service's https pages load here; every other scheme is blocked.
-                    return uri.scheme != "https"
-                }
-
-                override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                    super.onPageStarted(view, url, favicon)
-                    statusLine.text = getString(R.string.integrations_page_loading) + " " + (url ?: "")
-                }
-
-                override fun onPageFinished(view: WebView, url: String?) {
-                    super.onPageFinished(view, url)
-                    view.evaluateJavascript(
-                        "(function(){return document.body ? " +
-                            "document.body.innerText.slice(0,220) : 'NO BODY';})()",
-                    ) { result ->
-                        val text = result
-                            ?.removeSurrounding("\"")
-                            ?.replace("\\n", " ")
-                            ?.replace("\\\"", "\"")
-                            ?.trim()
-                            .orEmpty()
-                        statusLine.text = getString(R.string.integrations_page_loaded, text)
-                    }
-                    if (isSpotify && SpotifyApi.hasWebSessionCookie()) {
-                        // The session is in the process-global cookie store;
-                        // the caller captures it on return.
-                        setResult(RESULT_OK)
-                        finish()
-                    }
-                }
-
-                override fun onReceivedError(
-                    view: WebView?,
-                    request: WebResourceRequest?,
-                    error: WebResourceError?,
-                ) {
-                    if (request?.isForMainFrame != true) return
-                    statusLine.text = error?.description?.toString()
-                        ?.let { getString(R.string.integrations_page_failed) + " ($it)" }
-                        ?: getString(R.string.integrations_page_failed)
-                }
-
-                override fun onReceivedHttpError(
-                    view: WebView?,
-                    request: WebResourceRequest?,
-                    error: WebResourceResponse?,
-                ) {
-                    val code = error?.statusCode ?: 0
-                    if (request?.isForMainFrame != true || code < 400) return
-                    statusLine.text = getString(R.string.integrations_page_failed) + " (HTTP $code)"
-                }
-
-                override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
-                    webView = null
-                    statusLine.text = getString(R.string.integrations_page_failed) + " (renderer)"
-                    return true
-                }
-            }
-            loadUrl(url)
-        }
+        val page = buildWebView(url)
         webView = page
 
         val root = LinearLayout(this).apply {
@@ -201,6 +132,7 @@ class IntegrationLoginActivity : ComponentActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
             ))
         }
+        pageSlot = root
         setContentView(root)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -209,6 +141,112 @@ class IntegrationLoginActivity : ComponentActivity() {
                 if (current?.canGoBack() == true) current.goBack() else finish()
             }
         })
+    }
+
+    /**
+     * Builds the configured sign-in page. Kept in one place so a renderer
+     * that died can be replaced by an identical fresh one.
+     */
+    private fun buildWebView(url: String): WebView = WebView(this).apply {
+        val web = this
+        setBackgroundColor(Color.WHITE)
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.userAgentString = USER_AGENT
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(web, true)
+        }
+        // Without a chrome client the page's JS dialogs and chrome callbacks
+        // have no host, and some OEM WebView builds mis-render the page - the
+        // dark surface seen on affected devices.
+        webChromeClient = object : WebChromeClient() {}
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val uri = request.url
+                if (uri.scheme == IntegrationRedirect.SCHEME) {
+                    redirect.accept(uri)
+                    setResult(RESULT_OK)
+                    finish()
+                    return true
+                }
+                // Only the service's https pages load here; every other scheme is blocked.
+                return uri.scheme != "https"
+            }
+
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                statusLine.text = getString(R.string.integrations_page_loading) + " " + (url ?: "")
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                super.onPageFinished(view, url)
+                view.evaluateJavascript(
+                    "(function(){return document.body ? " +
+                        "document.body.innerText.slice(0,220) : 'NO BODY';})()",
+                ) { result ->
+                    val text = result
+                        ?.removeSurrounding("\"")
+                        ?.replace("\\n", " ")
+                        ?.replace("\\\"", "\"")
+                        ?.trim()
+                        .orEmpty()
+                    statusLine.text = getString(R.string.integrations_page_loaded, text)
+                }
+                if (isSpotifyLogin && SpotifyApi.hasWebSessionCookie()) {
+                    // The session is in the process-global cookie store;
+                    // the caller captures it on return.
+                    setResult(RESULT_OK)
+                    finish()
+                }
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?,
+            ) {
+                if (request?.isForMainFrame != true) return
+                statusLine.text = error?.description?.toString()
+                    ?.let { getString(R.string.integrations_page_failed) + " ($it)" }
+                    ?: getString(R.string.integrations_page_failed)
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceResponse?,
+            ) {
+                val code = error?.statusCode ?: 0
+                if (request?.isForMainFrame != true || code < 400) return
+                statusLine.text = getString(R.string.integrations_page_failed) + " (HTTP $code)"
+            }
+
+            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                // A dead renderer leaves a dark surface forever if nothing
+                // reacts. Replace the page with a fresh one and reload.
+                webView = null
+                view?.let { gone ->
+                    pageSlot.removeView(gone)
+                    runCatching { gone.destroy() }
+                }
+                val fresh = buildWebView(loginUrl)
+                webView = fresh
+                pageSlot.addView(
+                    fresh,
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
+                )
+                statusLine.text = getString(R.string.integrations_page_loading)
+                return true
+            }
+        }
+        loadUrl(url)
+    }
+
+    override fun onDestroy() {
+        webView?.destroy()
+        webView = null
+        super.onDestroy()
     }
 
     /**
