@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -96,6 +97,13 @@ class IntegrationLoginActivity : ComponentActivity() {
                 // notice and an empty shell each read differently here, so a
                 // dark surface can never again be the only symptom.
                 var pageText by remember { mutableStateOf<String?>(null) }
+                var currentUrl by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(url) {
+                    kotlinx.coroutines.delay(20_000L)
+                    if (loading) {
+                        failure = "[timeout] still loading after 20s: ${currentUrl ?: url}"
+                    }
+                }
                 BackHandler {
                     val page = webView
                     if (page?.canGoBack() == true) page.goBack() else finish()
@@ -145,7 +153,13 @@ class IntegrationLoginActivity : ComponentActivity() {
 
                                         override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                                             super.onPageStarted(view, url, favicon)
+                                            currentUrl = url
                                             loading = true
+                                        }
+
+                                        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                                            super.doUpdateVisitedHistory(view, url, isReload)
+                                            if (url != null) currentUrl = url
                                         }
 
                                         override fun onPageFinished(view: WebView, url: String?) {
@@ -240,6 +254,20 @@ class IntegrationLoginActivity : ComponentActivity() {
                             ) {
                                 Text(
                                     text = stringResource(R.string.integrations_page_loaded, pageText.orEmpty()),
+                                    color = SpartialWhite,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                )
+                            }
+                        } else if (loading && failure == null) {
+                            Surface(
+                                color = SpartialBlack.copy(alpha = 0.85f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.TopCenter),
+                            ) {
+                                Text(
+                                    text = "Loading: ${currentUrl ?: url}",
                                     color = SpartialWhite,
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
