@@ -5,6 +5,7 @@
 
 package app.nodes.core.source.youtubemusic
 
+import app.nodes.core.model.ArtistPage
 import app.nodes.core.model.HomeSection
 import app.nodes.core.model.Playlist
 import app.nodes.core.model.RadioPage
@@ -118,6 +119,123 @@ internal object InnerTubeParser {
         }
 
         return sections
+    }
+
+    /** Artist browse-page shelves, grouped by the headings YouTube provides. */
+    fun artistPage(root: JsonObject): ArtistPage {
+        val shelves = mutableListOf<Pair<String, List<Track>>>()
+
+        fun walk(node: JsonElement) {
+            when (node) {
+                is JsonObject -> {
+                    for (key in listOf("musicCarouselShelfRenderer", "musicShelfRenderer")) {
+                        val shelf = node[key] as? JsonObject ?: continue
+                        val title = if (key == "musicCarouselShelfRenderer") {
+                            (shelf["header"] as? JsonObject)
+                                ?.get("musicCarouselShelfBasicHeaderRenderer")?.obj()
+                                ?.get("title")?.text()
+                        } else {
+                            (shelf["header"] as? JsonObject)?.let { header ->
+                                header["musicHeaderRenderer"]?.obj()?.get("title")?.text()
+                                    ?: header["title"]?.text()
+                            } ?: shelf["title"]?.text()
+                        }?.trim().orEmpty()
+                        val contents = shelf["contents"] as? JsonArray
+                        if (title.isNotBlank() && contents != null) {
+                            val tracks = contents.mapNotNull { item ->
+                                (item as? JsonObject)?.let(::rowTrack)
+                            }.distinctBy { it.id }
+                            if (tracks.isNotEmpty()) shelves += title to tracks
+                        }
+                    }
+                    node.values.forEach(::walk)
+                }
+                is JsonArray -> node.forEach(::walk)
+                else -> Unit
+            }
+        }
+        walk(root)
+
+        val popular = shelves.firstOrNull { (title, _) ->
+            title.contains("popular", ignoreCase = true)
+        }?.second.orEmpty().filter { it.videoId != null }
+        val releaseShelves = shelves.filter { (title, tracks) ->
+            val heading = title.lowercase()
+            (heading.contains("album") || heading.contains("discography") ||
+                heading.contains("popular release")) && tracks.any { it.collectionId != null }
+        }
+        val popularAlbum = popular.asSequence()
+            .filter { !it.albumId.isNullOrBlank() && !it.album.isNullOrBlank() }
+            .groupBy { it.albumId!! }
+            .maxByOrNull { (_, tracks) -> tracks.size }
+            ?.let { (albumId, tracks) ->
+                val representative = tracks.first()
+                releaseShelves.asSequence()
+                    .flatMap { it.second.asSequence() }
+                    .firstOrNull { it.collectionId == albumId }
+                    ?: Track(
+                        id = "ytmusic-collection-$albumId",
+                        title = representative.album.orEmpty(),
+                        artist = representative.artist,
+                        artworkUri = representative.artworkUri,
+                        sourceId = SourceId.YOUTUBE_MUSIC,
+                        collectionId = albumId,
+                        externalUrl = "https://music.youtube.com/browse/$albumId",
+                    )
+            }
+        val topAlbums = listOfNotNull(popularAlbum).take(1)
+        val newReleases = shelves.filter { (title, _) ->
+            val heading = title.lowercase()
+            heading.contains("new release") || heading.contains("latest release") ||
+                heading.contains("singles") ||
+                Regex("\\beps?\\b", RegexOption.IGNORE_CASE).containsMatchIn(title)
+        }.flatMap { it.second }
+            .filter { it.collectionId != null }
+            .distinctBy { it.collectionId }
+            .take(6)
+
+        return ArtistPage(
+            popularSongs = popular,
+            topAlbums = topAlbums,
+            newReleases = newReleases,
+        )
+    }
+
+    /** Find the matching artist result in an unfiltered music search. */
+    fun artistBrowseId(root: JsonObject, artist: String): String? {
+        val wanted = artist.trim()
+        if (wanted.isEmpty()) return null
+        var match: String? = null
+        walkRenderers(root, "musicResponsiveListItemRenderer") { row ->
+            if (match != null) return@walkRenderers
+            val title = (row["flexColumns"] as? JsonArray)
+                ?.firstOrNull()?.obj()
+                ?.get("musicResponsiveListItemFlexColumnRenderer")?.obj()
+                ?.get("text")?.text()?.trim()
+            if (title.equals(wanted, ignoreCase = true) && firstVideoId(row) == null) {
+                match = artistBrowseIdIn(row)
+            }
+        }
+        if (match != null) return match
+        walkRenderers(root, "musicTwoRowItemRenderer") { row ->
+            if (match != null) return@walkRenderers
+            val title = row["title"]?.text()?.trim()
+            if (title.equals(wanted, ignoreCase = true) && firstVideoId(row) == null) {
+                match = artistBrowseIdIn(row)
+            }
+        }
+        return match
+    }
+
+    private fun artistBrowseIdIn(node: JsonElement): String? = when (node) {
+        is JsonObject -> {
+            val browse = node["browseEndpoint"] as? JsonObject
+            val id = browse?.get("browseId")?.string()
+            if (id != null && browse?.browsePageType() == PAGE_ARTIST) id
+            else node.values.firstNotNullOfOrNull(::artistBrowseIdIn)
+        }
+        is JsonArray -> node.firstNotNullOfOrNull(::artistBrowseIdIn)
+        else -> null
     }
 
     /** One home carousel row: a song, or an album/playlist card. */

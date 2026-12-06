@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,6 +51,7 @@ import androidx.lifecycle.viewModelScope
 import app.nodes.R
 import app.nodes.core.data.LibraryRepository
 import app.nodes.core.model.ArtistCredits
+import app.nodes.core.model.ArtistPage
 import app.nodes.core.model.SourceResult
 import app.nodes.core.model.Track
 import app.nodes.core.source.SourceRegistry
@@ -98,6 +102,8 @@ enum class CollectionKind(val key: String) {
 
 data class CollectionUiState(
     val tracks: List<Track> = emptyList(),
+    val artistPage: ArtistPage = ArtistPage(),
+    val hasPopularRanking: Boolean = false,
     val loading: Boolean = true,
 )
 
@@ -126,6 +132,8 @@ class CollectionViewModel @Inject constructor(
     // the ranking: a music search answers with the best-known songs first,
     // while Room can only order by recency.
     private var artistTopIds: List<String> = emptyList()
+    private var artistPage = ArtistPage()
+    private var hasPopularRanking = false
 
     val likedIds: StateFlow<Set<String>> = library.likedTracks
         .map { tracks -> tracks.mapTo(HashSet()) { it.id } }
@@ -211,16 +219,32 @@ class CollectionViewModel @Inject constructor(
             // artists under this name and those are dropped below.
             viewModelScope.launch {
                 try {
-                    when (val result = sources.primary().search(name, ARTIST_SEARCH_LIMIT)) {
+                    val source = sources.primary()
+                    when (val pageResult = source.getArtistPage(name)) {
                         is SourceResult.Success -> {
-                            val matching = result.data.filter { track ->
-                                ArtistCredits.contains(track.artist, name)
+                            artistPage = pageResult.data
+                            val popular = artistPage.popularSongs
+                            if (popular.isNotEmpty()) {
+                                hasPopularRanking = true
+                                artistTopIds = popular.map { it.id }
+                                library.cacheTracks(popular)
                             }
-                            artistTopIds = matching.map { it.id }
-                            library.cacheTracks(matching)
                         }
                         is SourceResult.Failure -> Unit
                     }
+                    if (artistPage.popularSongs.isEmpty()) {
+                        when (val result = source.search(name, ARTIST_SEARCH_LIMIT)) {
+                            is SourceResult.Success -> {
+                                val matching = result.data.filter { track ->
+                                    ArtistCredits.contains(track.artist, name)
+                                }
+                                artistTopIds = matching.map { it.id }
+                                library.cacheTracks(matching)
+                            }
+                            is SourceResult.Failure -> Unit
+                        }
+                    }
+                    library.cacheTracks(artistPage.topAlbums + artistPage.newReleases)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -240,6 +264,8 @@ class CollectionViewModel @Inject constructor(
         val shown = if (kind == CollectionKind.ARTIST) topArtistTracks(cachedTracks) else cachedTracks
         _state.value = CollectionUiState(
             tracks = shown,
+            artistPage = artistPage,
+            hasPopularRanking = hasPopularRanking,
             loading = shown.isEmpty() && !artistLookupComplete,
         )
     }
@@ -252,8 +278,11 @@ class CollectionViewModel @Inject constructor(
      */
     private fun topArtistTracks(cached: List<Track>): List<Track> {
         if (cached.isEmpty() || artistTopIds.isEmpty()) return cached.take(ARTIST_VISIBLE_LIMIT)
-        val top = artistTopIds.toSet()
         val byId = cached.associateBy { it.id }
+        if (hasPopularRanking) {
+            return artistTopIds.mapNotNull { byId[it] }.take(ARTIST_VISIBLE_LIMIT)
+        }
+        val top = artistTopIds.toSet()
         val ranked = artistTopIds.mapNotNull { byId[it] }
         val spare = cached.filterNot { it.id in top }
         return (ranked + spare).take(ARTIST_VISIBLE_LIMIT)
@@ -436,6 +465,27 @@ fun CollectionScreen(
                 }
             }
 
+            if (viewModel.kind == CollectionKind.ARTIST) {
+                if (state.artistPage.topAlbums.isNotEmpty()) {
+                    item(key = "artist-top-album") {
+                        ArtistCollectionShelf(
+                            title = stringResource(R.string.artist_top_album),
+                            tracks = state.artistPage.topAlbums,
+                            onOpenAlbum = onOpenAlbum,
+                        )
+                    }
+                }
+                if (state.artistPage.newReleases.isNotEmpty()) {
+                    item(key = "artist-new-releases") {
+                        ArtistCollectionShelf(
+                            title = stringResource(R.string.artist_new_releases),
+                            tracks = state.artistPage.newReleases,
+                            onOpenAlbum = onOpenAlbum,
+                        )
+                    }
+                }
+            }
+
             if (tracks.isNotEmpty()) {
                 item(key = "actions") {
                     Row(
@@ -488,7 +538,11 @@ fun CollectionScreen(
                         Text(
                             text = stringResource(
                                 if (viewModel.kind == CollectionKind.ARTIST) {
-                                    R.string.artist_top_songs
+                                    if (state.hasPopularRanking) {
+                                        R.string.artist_all_time_top_content
+                                    } else {
+                                        R.string.artist_top_songs
+                                    }
                                 } else {
                                     R.string.playlist_tracks
                                 },
@@ -547,7 +601,8 @@ fun CollectionScreen(
                     LoadingRows()
                 }
 
-                !state.loading && tracks.isEmpty() -> item(key = "empty") {
+                !state.loading && tracks.isEmpty() &&
+                    state.artistPage.topAlbums.isEmpty() && state.artistPage.newReleases.isEmpty() -> item(key = "empty") {
                     EmptyState(
                         title = title,
                         description = stringResource(R.string.collection_empty),
@@ -556,6 +611,59 @@ fun CollectionScreen(
             }
 
             item(key = "bottom") { Spacer(Modifier.height(8.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun ArtistCollectionShelf(
+    title: String,
+    tracks: List<Track>,
+    onOpenAlbum: (String, String?) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+        Text(
+            text = title.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = SpartialGrey,
+            modifier = Modifier.padding(horizontal = SpartialSpacing.gutter, vertical = 8.dp),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = SpartialSpacing.gutter),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(tracks, key = { it.collectionId ?: it.id }) { album ->
+                Column(
+                    modifier = Modifier
+                        .width(132.dp)
+                        .clickable {
+                            album.collectionId?.let { onOpenAlbum(album.title, it) }
+                        },
+                ) {
+                    Artwork(
+                        artworkUri = album.artworkUri,
+                        title = album.title,
+                        modifier = Modifier.size(132.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        targetPx = 420,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = album.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SpartialWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = album.artist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SpartialGrey,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

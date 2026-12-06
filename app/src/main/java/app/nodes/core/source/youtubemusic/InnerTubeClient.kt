@@ -5,6 +5,7 @@
 
 package app.nodes.core.source.youtubemusic
 
+import app.nodes.core.model.ArtistPage
 import app.nodes.core.model.HomeSection
 import app.nodes.core.model.Playlist
 import app.nodes.core.model.RadioPage
@@ -165,6 +166,28 @@ class InnerTubeClient @Inject constructor(
         }
         InnerTubeHome(InnerTubeParser.homeSections(root))
     }
+
+    /** Search the unfiltered catalog for the exact artist browse endpoint. */
+    internal suspend fun artistBrowseId(artist: String): String? = withContext(Dispatchers.IO) {
+        if (artist.isBlank()) return@withContext null
+        val payload = buildJsonObject {
+            put("context", contextFor(WEB_REMIX))
+            put("query", artist)
+        }
+        val root = withRetry { post("search", payload, WEB_REMIX, authenticated = false) }
+        InnerTubeParser.artistBrowseId(root, artist)
+    }
+
+    /** Artist page as YouTube Music presents its popularity and release shelves. */
+    internal suspend fun artistPage(artistBrowseId: String): ArtistPage =
+        withContext(Dispatchers.IO) {
+            val payload = buildJsonObject {
+                put("context", contextFor(WEB_REMIX))
+                put("browseId", artistBrowseId)
+            }
+            val root = withRetry { post("browse", payload, WEB_REMIX, authenticated = true) }
+            InnerTubeParser.artistPage(root)
+        }
 
     /** Songs matching [query], ranked as YouTube Music ranks them. */
     suspend fun search(query: String, limit: Int): List<Track> = withContext(Dispatchers.IO) {

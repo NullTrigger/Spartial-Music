@@ -673,6 +673,9 @@
 
     <string name="artist_star">Save artist</string>
     <string name="artist_top_songs">Top Songs</string>
+    <string name="artist_all_time_top_content">Popular songs · YouTube Music</string>
+    <string name="artist_top_album">Top album</string>
+    <string name="artist_new_releases">New releases</string>
     <string name="artist_songs_count">%1$d songs</string>
     <!-- Official Last.fm and Spotify integrations. -->
     <string name="settings_integrations">Integrations</string>

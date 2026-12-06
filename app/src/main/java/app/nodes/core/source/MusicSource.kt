@@ -5,6 +5,7 @@
 
 package app.nodes.core.source
 
+import app.nodes.core.model.ArtistPage
 import app.nodes.core.model.HomeFeed
 import app.nodes.core.model.PlaybackHandle
 import app.nodes.core.model.PlaylistDetail
@@ -41,6 +42,10 @@ interface MusicSource {
 
     /** Content for the Home screen. */
     suspend fun getHome(): SourceResult<HomeFeed>
+
+    /** Artist-specific popularity and release shelves when the provider supplies them. */
+    suspend fun getArtistPage(artist: String): SourceResult<ArtistPage> =
+        SourceResult.Success(ArtistPage())
 
     /** Charts / most popular. */
     suspend fun getTrending(limit: Int = 25): SourceResult<List<Track>>

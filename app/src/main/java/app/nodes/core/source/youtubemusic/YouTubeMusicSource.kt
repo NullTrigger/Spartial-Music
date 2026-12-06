@@ -7,6 +7,7 @@ package app.nodes.core.source.youtubemusic
 
 import app.nodes.core.data.RemoteCache
 import app.nodes.core.data.SettingsRepository
+import app.nodes.core.model.ArtistPage
 import app.nodes.core.model.HeroSlide
 import app.nodes.core.model.HomeFeed
 import app.nodes.core.model.PlaybackHandle
@@ -142,6 +143,18 @@ class YouTubeMusicSource @Inject constructor(
                 continuePlaying = emptyList(),
                 sections = sections,
             ),
+        )
+    }
+
+    override suspend fun getArtistPage(artist: String): SourceResult<ArtistPage> {
+        if (artist.isBlank()) return SourceResult.Success(ArtistPage())
+        return runCatching {
+            val browseId = innerTube.artistBrowseId(artist)
+                ?: return@runCatching ArtistPage()
+            innerTube.artistPage(browseId)
+        }.fold(
+            onSuccess = { SourceResult.Success(it) },
+            onFailure = { it.asFailure() },
         )
     }
 

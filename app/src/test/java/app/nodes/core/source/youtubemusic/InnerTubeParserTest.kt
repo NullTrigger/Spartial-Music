@@ -263,6 +263,50 @@ class InnerTubeParserTest {
     }
 
     @Test
+    fun `artist browse lookup requires an exact title and artist endpoint`() {
+        val artistRow = """
+            {"musicResponsiveListItemRenderer":{
+              "flexColumns":[
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Midnight Signals"}]}}}
+              ],
+              "navigationEndpoint":{"browseEndpoint":{"browseId":"UCartist",
+                "browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ARTIST"}}}}
+            }}
+        """.trimIndent()
+        val root = json("""{"contents":[$artistRow]}""")
+
+        assertEquals("UCartist", InnerTubeParser.artistBrowseId(root, "Midnight Signals"))
+        assertNull(InnerTubeParser.artistBrowseId(root, "Midnight"))
+    }
+
+    @Test
+    fun `artist page uses popular songs to select top album and reads release shelf`() {
+        val albumCard = """
+            {"musicTwoRowItemRenderer":{
+              "title":{"runs":[{"text":"Neon Skyline","navigationEndpoint":{"browseEndpoint":{
+                "browseId":"MPRE1","browseEndpointContextSupportedConfigs":{
+                  "browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}}}]},
+              "subtitle":{"runs":[{"text":"Placeholder Trio"}]}
+            }}
+        """.trimIndent()
+        val releaseCard = albumCard.replace("Neon Skyline", "Afterglow EP")
+            .replace("MPRE1", "MPRE2")
+        val root = json("""
+            {"shelves":[
+              {"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Popular"}]}}},"contents":[$songRow]}},
+              {"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Albums"}]}}},"contents":[$albumCard]}},
+              {"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Singles & EPs"}]}}},"contents":[$releaseCard]}}
+            ]}
+        """.trimIndent())
+
+        val page = InnerTubeParser.artistPage(root)
+
+        assertEquals("abc123", page.popularSongs.single().videoId)
+        assertEquals("MPRE1", page.topAlbums.single().collectionId)
+        assertEquals("Afterglow EP", page.newReleases.single().title)
+    }
+
+    @Test
     fun `search reads every music row in order`() {
         val search = buildJsonObject {
             put("contents", nodes(songRow, songRow))
