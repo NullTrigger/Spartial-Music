@@ -116,6 +116,36 @@ class SpotifyRailViewModel @Inject constructor(
         load(force = true)
     }
 
+    /** Home cards remain a playback shortcut; Library rows perform imports. */
+    fun play(playlist: SpotifyPlaylist) = viewModelScope.launch {
+        if (_state.value.busy) return@launch
+        _state.value = _state.value.copy(busy = true, message = null)
+        try {
+            val source = sources.primary()
+            val remoteTracks = api.playlistTracks(playlist.id).getOrNull().orEmpty()
+            val tracks = remoteTracks.mapNotNull { item ->
+                val candidates = (source.search("${item.title} ${item.artist}", limit = 8) as? SourceResult.Success)
+                    ?.data.orEmpty()
+                val title = normalize(item.title)
+                val artist = normalize(item.artist.substringBefore(','))
+                candidates.firstOrNull { candidate ->
+                    normalize(candidate.title) == title && normalize(candidate.artist).contains(artist)
+                }
+            }.distinctBy { it.videoId ?: it.id }
+            if (tracks.isEmpty()) {
+                _state.value = _state.value.copy(message = "no-match")
+            } else {
+                playback.playNow(tracks.first(), tracks)
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            _state.value = _state.value.copy(message = "no-match")
+        } finally {
+            _state.value = _state.value.copy(busy = false)
+        }
+    }
+
     fun importPlaylist(playlist: SpotifyPlaylist) = viewModelScope.launch {
         if (_state.value.busy) return@launch
         _state.value = _state.value.copy(
