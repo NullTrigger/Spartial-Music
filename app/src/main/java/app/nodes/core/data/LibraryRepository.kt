@@ -17,6 +17,7 @@ import app.nodes.core.data.db.TrackDao
 import app.nodes.core.data.db.toEntity
 import app.nodes.core.data.db.toTrack
 import app.nodes.core.model.AddToPlaylistResult
+import app.nodes.core.model.ArtistCredits
 import app.nodes.core.model.ArtistStat
 import app.nodes.core.model.ListeningStats
 import app.nodes.core.model.Playlist
@@ -27,6 +28,7 @@ import app.nodes.core.model.TrackStat
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 import javax.inject.Inject
@@ -91,9 +93,13 @@ class LibraryRepository @Inject constructor(
     /** Liked tracks with their timestamps, newest first. */
     suspend fun recentLikes(limit: Int): List<LikedTrackEntity> = libraryDao.recentLikes(limit)
 
-    /** Everything the cache holds for one artist name, newest first. */
-    fun artistTracks(artist: String): Flow<List<Track>> =
-        trackDao.byArtist(artist).map { rows -> rows.map { it.toTrack() } }
+    /** Everything the cache holds that credits this artist, newest first. */
+    fun artistTracks(artist: String): Flow<List<Track>> {
+        if (artist.isBlank()) return flowOf(emptyList())
+        return trackDao.byArtist(artist).map { rows ->
+            rows.map { it.toTrack() }.filter { ArtistCredits.contains(it.artist, artist) }
+        }
+    }
 
     /** Everything the cache holds for one album name, newest first. */
     fun albumTracks(album: String): Flow<List<Track>> =

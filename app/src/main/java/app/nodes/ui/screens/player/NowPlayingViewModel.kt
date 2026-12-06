@@ -90,7 +90,7 @@ class NowPlayingViewModel @Inject constructor(
 
     init {
         observeNetworkMetering()
-        viewModelScope.launch { _networkMetered.distinctUntilChanged().collect { refreshAnimatedCover() } }
+        viewModelScope.launch { _networkMetered.collect { refreshAnimatedCover() } }
         viewModelScope.launch {
             settings.settings
                 .map { it.animatedCovers to it.animatedCoversOnMobile }

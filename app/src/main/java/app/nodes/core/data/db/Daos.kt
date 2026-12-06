@@ -50,8 +50,11 @@ interface TrackDao {
     @Query("SELECT * FROM tracks ORDER BY updatedAt DESC")
     fun allTracks(): Flow<List<TrackEntity>>
 
-    /** Everything cached under one artist name, newest first. */
-    @Query("SELECT * FROM tracks WHERE artist = :artist ORDER BY updatedAt DESC")
+    /** Everything cached whose artist credit contains this name, newest first. */
+    @Query(
+        "SELECT * FROM tracks WHERE artist = :artist " +
+            "OR instr(lower(artist), lower(:artist)) > 0 ORDER BY updatedAt DESC",
+    )
     fun byArtist(artist: String): Flow<List<TrackEntity>>
 
     /** Everything cached under one album name, newest first. */

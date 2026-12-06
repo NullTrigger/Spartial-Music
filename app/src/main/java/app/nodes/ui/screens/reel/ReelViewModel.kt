@@ -98,7 +98,7 @@ class ReelViewModel @Inject constructor(
     init {
         observeNetworkMetering()
         viewModelScope.launch {
-            networkMetered.distinctUntilChanged().collect { refreshForCurrent() }
+            networkMetered.collect { refreshForCurrent() }
         }
         viewModelScope.launch {
             val current = settings.current()

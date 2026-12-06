@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -125,6 +126,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.nodes.R
 import app.nodes.core.data.LyricsResult
+import app.nodes.core.model.ArtistCredits
 import app.nodes.core.model.LyricLine
 import app.nodes.core.model.SourceId
 import app.nodes.core.model.Track
@@ -150,6 +152,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import app.nodes.ui.components.TrackMenuButton
 import app.nodes.ui.components.glass
 import app.nodes.ui.components.trackSupportingLine
+import app.nodes.ui.components.rememberReducedMotion
 import app.nodes.ui.navigation.PlayerDismiss
 import app.nodes.ui.theme.SpartialBlack
 import app.nodes.ui.theme.SpartialGrey
@@ -570,7 +573,7 @@ fun NowPlayingScreen(
             },
             onViewArtist = {
                 showTrackOptions = false
-                if (track.artist.isNotBlank()) onOpenArtist(track.artist)
+                ArtistCredits.names(track.artist).firstOrNull()?.let(onOpenArtist)
             },
             onViewAlbum = {
                 showTrackOptions = false
@@ -746,25 +749,44 @@ private fun TrackTitleBlock(
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(4.dp))
-        // The artist line is the way to that artist's page, the same page the
-        // track menu and every row offer. Only the name itself takes the tap,
-        // in a pill-shaped ripple, so the rest of the block stays inert and the
-        // swipe-down gesture keeps the edges of the screen.
-        Text(
-            text = track.artist,
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),
-            color = SpartialWhite.copy(alpha = 0.80f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        // Every credited artist has its own tap target. The line only scrolls
+        // when its names do not fit, revealing collaborators without truncation.
+        val artists = ArtistCredits.names(track.artist)
+        val reduceMotion = rememberReducedMotion(LocalContext.current)
+        Row(
             modifier = Modifier
-                .clip(CircleShape)
-                .clickable(
-                    enabled = track.artist.isNotBlank(),
-                    role = Role.Button,
-                    onClickLabel = stringResource(R.string.player_view_artist),
-                ) { onOpenArtist(track.artist) }
-                .padding(horizontal = 14.dp, vertical = 3.dp),
-        )
+                .fillMaxWidth()
+                .then(
+                    if (reduceMotion) Modifier else Modifier.basicMarquee(velocity = (-30).dp),
+                ),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            artists.forEachIndexed { index, artist ->
+                Text(
+                    text = artist,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),
+                    color = SpartialWhite.copy(alpha = 0.80f),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(
+                            enabled = artists.isNotEmpty(),
+                            role = Role.Button,
+                            onClickLabel = stringResource(R.string.player_view_artist),
+                        ) { onOpenArtist(artist) }
+                        .padding(horizontal = 3.dp, vertical = 3.dp),
+                )
+                if (index < artists.lastIndex) {
+                    Text(
+                        text = ", ",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),
+                        color = SpartialWhite.copy(alpha = 0.80f),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -993,8 +1015,8 @@ private fun QueueMode(
                         onPlayNext = { onPlayNext(track) },
                         onAddToQueue = { onAddToQueue(track) },
                         downloadTrack = track,
-                        onViewArtist = if (track.artist.isNotBlank()) {
-                            { onOpenArtist(track.artist) }
+                        onViewArtist = if (ArtistCredits.names(track.artist).isNotEmpty()) {
+                            { onOpenArtist(ArtistCredits.names(track.artist).first()) }
                         } else {
                             null
                         },
@@ -1920,7 +1942,7 @@ private fun TrackOptionsSheet(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
-        if (track.artist.isNotBlank()) {
+        if (ArtistCredits.names(track.artist).isNotEmpty()) {
             SheetAction(
                 label = stringResource(R.string.player_view_artist),
                 icon = Icons.Rounded.Person,

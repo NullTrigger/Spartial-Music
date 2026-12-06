@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.nodes.R
 import app.nodes.core.data.LibraryRepository
+import app.nodes.core.model.ArtistCredits
 import app.nodes.core.model.SourceResult
 import app.nodes.core.model.Track
 import app.nodes.core.source.SourceRegistry
@@ -213,7 +214,7 @@ class CollectionViewModel @Inject constructor(
                     when (val result = sources.primary().search(name, ARTIST_SEARCH_LIMIT)) {
                         is SourceResult.Success -> {
                             val matching = result.data.filter { track ->
-                                track.artist.split(',').any { it.trim().equals(name, ignoreCase = true) }
+                                ArtistCredits.contains(track.artist, name)
                             }
                             artistTopIds = matching.map { it.id }
                             library.cacheTracks(matching)
@@ -527,13 +528,9 @@ fun CollectionScreen(
                                 onAddToQueue = { playerViewModel.addToQueue(track) },
                                 downloadTrack = track,
                                 onAddToPlaylist = { AddToPlaylistBus.request(track) },
-                                onViewArtist = if (track.artist.isNotBlank() &&
-                                    track.artist != viewModel.name
-                                ) {
-                                    { onOpenArtist(track.artist) }
-                                } else {
-                                    null
-                                },
+                                onViewArtist = ArtistCredits.names(track.artist)
+                                    .firstOrNull { !it.equals(viewModel.name, ignoreCase = true) }
+                                    ?.let { artist -> { onOpenArtist(artist) } },
                                 onViewAlbum = track.album?.takeIf {
                                     it.isNotBlank() && it != viewModel.name
                                 }?.let { album ->
