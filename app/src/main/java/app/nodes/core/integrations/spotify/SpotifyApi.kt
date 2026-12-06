@@ -16,6 +16,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -115,14 +116,26 @@ class SpotifyApi @Inject constructor(
         var path: String? = "/v1/me/playlists?limit=50"
         while (path != null) {
             val page = apiObject(path) ?: error("Spotify playlist request failed")
-            page["items"]?.jsonArray.orEmpty().forEach { value ->
-                val p = value.jsonObject
-                val id = p.text("id") ?: return@forEach
+            val playlistContainer = page["playlists"]
+            val items = page["items"] as? JsonArray
+                ?: (playlistContainer as? JsonObject)?.get("items") as? JsonArray
+                ?: (playlistContainer as? JsonArray)
+                ?: JsonArray(emptyList())
+            items.forEach { value ->
+                val wrapper = value as? JsonObject ?: return@forEach
+                val p = wrapper["item"] as? JsonObject
+                    ?: wrapper["playlist"] as? JsonObject
+                    ?: wrapper
+                val id = p.text("id")?.takeIf(String::isNotBlank)
+                    ?: p.text("uri")?.substringAfterLast(':')?.takeIf(String::isNotBlank)
+                    ?: return@forEach
+                val name = p.text("name")?.takeIf(String::isNotBlank) ?: return@forEach
                 result += SpotifyPlaylist(
                     id = id,
-                    name = p.text("name").orEmpty(),
-                    ownerId = p["owner"]?.jsonObject?.text("id"),
-                    artworkUrl = p["images"]?.jsonArray?.firstOrNull()?.jsonObject?.text("url"),
+                    name = name,
+                    ownerId = (p["owner"] as? JsonObject)?.text("id"),
+                    artworkUrl = (p["images"] as? JsonArray)?.firstOrNull()
+                        ?.let { (it as? JsonObject)?.text("url") },
                 )
             }
             path = page.text("next")?.let(::apiPath)

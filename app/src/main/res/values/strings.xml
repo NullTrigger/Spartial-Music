@@ -676,6 +676,10 @@
     <string name="artist_all_time_top_content">Popular songs · YouTube Music</string>
     <string name="artist_top_album">Top album</string>
     <string name="artist_new_releases">New releases</string>
+    <string name="library_spotify_load_failed">Couldn’t load Spotify playlists.</string>
+    <string name="library_spotify_empty">No Spotify playlists were returned for this account.</string>
+    <string name="library_spotify_import_failed">Couldn’t import that Spotify playlist. Please retry.</string>
+    <string name="library_spotify_session_missing">Spotify needs to be reconnected in Settings → Integrations.</string>
     <string name="artist_songs_count">%1$d songs</string>
     <!-- Official Last.fm and Spotify integrations. -->
     <string name="settings_integrations">Integrations</string>

@@ -139,7 +139,10 @@ internal object InnerTubeParser {
                                 header["musicHeaderRenderer"]?.obj()?.get("title")?.text()
                                     ?: header["title"]?.text()
                             } ?: shelf["title"]?.text()
-                        }?.trim().orEmpty()
+                        }?.trim()?.takeIf(String::isNotEmpty)
+                            ?: shelf["header"]?.let(::dynamicText)?.trim()?.takeIf(String::isNotEmpty)
+                            ?: shelf["title"]?.let(::dynamicText)?.trim()?.takeIf(String::isNotEmpty)
+                            ?: ""
                         val contents = shelf["contents"] as? JsonArray
                         if (title.isNotBlank() && contents != null) {
                             val tracks = contents.mapNotNull { item ->
@@ -208,10 +211,11 @@ internal object InnerTubeParser {
         var match: String? = null
         walkRenderers(root, "musicResponsiveListItemRenderer") { row ->
             if (match != null) return@walkRenderers
-            val title = (row["flexColumns"] as? JsonArray)
+            val titleElement = (row["flexColumns"] as? JsonArray)
                 ?.firstOrNull()?.obj()
                 ?.get("musicResponsiveListItemFlexColumnRenderer")?.obj()
-                ?.get("text")?.text()?.trim()
+                ?.get("text")
+            val title = titleElement?.text()?.trim() ?: titleElement?.let(::dynamicText)?.trim()
             if (title.equals(wanted, ignoreCase = true) && firstVideoId(row) == null) {
                 match = artistBrowseIdIn(row)
             }
@@ -219,7 +223,7 @@ internal object InnerTubeParser {
         if (match != null) return match
         walkRenderers(root, "musicTwoRowItemRenderer") { row ->
             if (match != null) return@walkRenderers
-            val title = row["title"]?.text()?.trim()
+            val title = row["title"]?.text()?.trim() ?: row["title"]?.let(::dynamicText)?.trim()
             if (title.equals(wanted, ignoreCase = true) && firstVideoId(row) == null) {
                 match = artistBrowseIdIn(row)
             }
@@ -308,20 +312,21 @@ internal object InnerTubeParser {
      * Artist and mood cards are skipped - they have no tracks to show here.
      */
     fun twoRowCard(row: JsonObject): Track? {
-        val titleRuns = row["title"]?.runs() ?: return null
+        val titleElement = row["title"] ?: return null
+        val titleRuns = titleElement.runs().orEmpty()
         val title = titleRuns.joinToString("") {
             (it as? JsonObject)?.get("text")?.string().orEmpty()
         }
-            .trim().takeIf { it.isNotEmpty() } ?: return null
+            .trim().takeIf { it.isNotEmpty() }
+            ?: dynamicText(titleElement)?.trim()?.takeIf { it.isNotEmpty() }
+            ?: return null
 
         val endpoint = (titleRuns.firstOrNull() as? JsonObject)
             ?.get("navigationEndpoint")?.obj()
         val browse = endpoint?.get("browseEndpoint")?.obj()
         val watch = endpoint?.get("watchEndpoint")?.obj()
-
-        val videoId = watch?.get("videoId")?.string()
-        val browseId = browse?.get("browseId")?.string()
-        val pageType = browse?.browsePageType()
+        val (browseId, pageType) = firstBrowseEndpoint(row) ?: (null to null)
+        val videoId = watch?.get("videoId")?.string() ?: firstVideoId(row)
         val artwork = musicThumbnail(row)
         val artists = row["subtitle"]?.runs()
             ?.mapNotNull { (it as? JsonObject)?.takeIf { run -> run.runPageType() == PAGE_ARTIST } }

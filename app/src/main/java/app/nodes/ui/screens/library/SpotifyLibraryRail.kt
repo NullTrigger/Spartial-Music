@@ -30,12 +30,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.nodes.R
+import app.nodes.core.data.LibraryRepository
 import app.nodes.core.integrations.IntegrationPreferences
 import app.nodes.core.integrations.spotify.SpotifyApi
 import app.nodes.core.integrations.spotify.SpotifyPlaylist
+import app.nodes.core.model.AddToPlaylistResult
 import app.nodes.core.model.SourceResult
 import app.nodes.core.source.SourceRegistry
-import app.nodes.core.model.Track
 import app.nodes.playback.PlaybackController
 import app.nodes.ui.components.Artwork
 import app.nodes.ui.components.SectionHeader
@@ -48,7 +49,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 data class SpotifyRailState(
@@ -57,7 +57,10 @@ data class SpotifyRailState(
     val loading: Boolean = false,
     val playlists: List<SpotifyPlaylist> = emptyList(),
     val busy: Boolean = false,
+    val loadFailed: Boolean = false,
     val message: String? = null,
+    val importedCount: Int? = null,
+    val importedName: String? = null,
 )
 
 @HiltViewModel
@@ -65,6 +68,7 @@ class SpotifyRailViewModel @Inject constructor(
     prefs: IntegrationPreferences,
     private val api: SpotifyApi,
     private val sources: SourceRegistry,
+    private val library: LibraryRepository,
     private val playback: PlaybackController,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SpotifyRailState())
@@ -74,45 +78,92 @@ class SpotifyRailViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             prefs.flow.collect { settings ->
-                val connected = settings.spotifyConnected
-                _state.value = _state.value.copy(enabled = connected, connected = connected)
-                if (connected) load() else {
+                val hasSession = api.isConnected()
+                val shouldShow = settings.spotifyConnected || hasSession
+                _state.value = _state.value.copy(
+                    enabled = shouldShow,
+                    connected = hasSession,
+                )
+                if (hasSession) {
+                    load()
+                } else {
                     loaded = false
-                    _state.value = _state.value.copy(playlists = emptyList())
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        playlists = emptyList(),
+                        loadFailed = shouldShow,
+                    )
                 }
             }
         }
     }
 
-    private fun load() = viewModelScope.launch {
-        if (loaded && _state.value.playlists.isNotEmpty()) return@launch
-        _state.value = _state.value.copy(loading = true)
+    private fun load(force: Boolean = false) = viewModelScope.launch {
+        if (!force && loaded) return@launch
+        _state.value = _state.value.copy(loading = true, loadFailed = false)
         val result = api.playlists()
-        val playlists = result.getOrNull().orEmpty()
         _state.value = _state.value.copy(
             loading = false,
-            connected = result.isSuccess,
-            playlists = playlists,
+            connected = api.isConnected(),
+            playlists = result.getOrNull() ?: _state.value.playlists,
+            loadFailed = result.isFailure,
         )
         if (result.isSuccess) loaded = true
     }
 
-    fun play(playlist: SpotifyPlaylist) = viewModelScope.launch {
+    fun retryLoad() {
+        loaded = false
+        load(force = true)
+    }
+
+    fun importPlaylist(playlist: SpotifyPlaylist) = viewModelScope.launch {
         if (_state.value.busy) return@launch
-        _state.value = _state.value.copy(busy = true, message = null)
-        val source = sources.primary()
-        val rows = api.playlistTracks(playlist.id).getOrNull().orEmpty()
-        val tracks = rows.mapNotNull { item ->
-            val candidates = (source.search("${item.title} ${item.artist}", 8) as? SourceResult.Success)?.data.orEmpty()
-            val title = normalize(item.title)
-            val artist = normalize(item.artist.substringBefore(','))
-            candidates.firstOrNull { candidate ->
-                normalize(candidate.title) == title && normalize(candidate.artist).contains(artist)
+        _state.value = _state.value.copy(
+            busy = true,
+            message = null,
+            importedCount = null,
+            importedName = null,
+        )
+        try {
+            val remoteTracks = api.playlistTracks(playlist.id).getOrElse {
+                _state.value = _state.value.copy(message = "playlist-failed")
+                return@launch
             }
+            val source = sources.primary()
+            val matched = remoteTracks.mapNotNull { item ->
+                val candidates = (source.search("${item.title} ${item.artist}", limit = 8) as? SourceResult.Success)
+                    ?.data.orEmpty()
+                val title = normalize(item.title)
+                val artist = normalize(item.artist.substringBefore(','))
+                candidates.firstOrNull { candidate ->
+                    normalize(candidate.title) == title && normalize(candidate.artist).contains(artist)
+                }
+            }.distinctBy { it.videoId ?: it.id }
+            if (matched.isEmpty()) {
+                _state.value = _state.value.copy(message = "no-match")
+                return@launch
+            }
+
+            val first = matched.first().copy(id = "spotify-import:${playlist.id}:${matched.first().id}")
+            val local = library.createPlaylistAndAdd(playlist.name, first)
+            val added = 1 + matched.drop(1).count { track ->
+                when (library.addToPlaylist(local.id, track.copy(id = "spotify-import:${playlist.id}:${track.id}"))) {
+                    AddToPlaylistResult.Added, AddToPlaylistResult.AlreadyExists -> true
+                    is AddToPlaylistResult.Error -> false
+                }
+            }
+            _state.value = _state.value.copy(
+                message = if (added > 0) "imported" else "import-failed",
+                importedCount = added.takeIf { it > 0 },
+                importedName = playlist.name.takeIf { added > 0 },
+            )
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            _state.value = _state.value.copy(message = "import-failed")
+        } finally {
+            _state.value = _state.value.copy(busy = false)
         }
-        _state.value = _state.value.copy(busy = false)
-        if (tracks.isEmpty()) _state.value = _state.value.copy(message = "no-match")
-        else playback.playNow(tracks.first(), tracks)
     }
 
     private fun normalize(value: String) = value.lowercase().filter(Char::isLetterOrDigit)
@@ -121,7 +172,7 @@ class SpotifyRailViewModel @Inject constructor(
 @Composable
 fun SpotifyLibraryRail(viewModel: SpotifyRailViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    if (!state.connected && !state.loading) return
+    if (!state.enabled && !state.loading) return
     Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
         Text(
             stringResource(R.string.library_spotify_section),
@@ -139,11 +190,47 @@ fun SpotifyLibraryRail(viewModel: SpotifyRailViewModel = hiltViewModel()) {
                 title = playlist.name,
                 subtitle = stringResource(R.string.integrations_spotify_import_action),
                 icon = Icons.Rounded.MusicNote,
-                onClick = { viewModel.play(playlist) },
+                onClick = { viewModel.importPlaylist(playlist) },
+            )
+        }
+        if (state.loadFailed) {
+            Text(
+                stringResource(
+                    if (state.connected) R.string.library_spotify_load_failed
+                    else R.string.library_spotify_session_missing,
+                ),
+                color = SpartialGrey,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            if (state.connected) {
+                androidx.compose.material3.TextButton(
+                    onClick = viewModel::retryLoad,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                ) {
+                    Text(stringResource(R.string.action_retry))
+                }
+            }
+        } else if (!state.loading && state.playlists.isEmpty() && state.connected) {
+            Text(
+                stringResource(R.string.library_spotify_empty),
+                color = SpartialGrey,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
         if (state.busy) Text(stringResource(R.string.integrations_working), color = SpartialGrey, modifier = Modifier.padding(16.dp))
-        if (state.message == "no-match") Text(stringResource(R.string.spotify_match_failed), color = SpartialGrey, modifier = Modifier.padding(16.dp))
+        when (state.message) {
+            "no-match" -> Text(stringResource(R.string.spotify_match_failed), color = SpartialGrey, modifier = Modifier.padding(16.dp))
+            "playlist-failed", "import-failed" -> Text(
+                stringResource(R.string.library_spotify_import_failed),
+                color = SpartialGrey,
+                modifier = Modifier.padding(16.dp),
+            )
+            "imported" -> Text(
+                stringResource(R.string.integrations_spotify_imported, state.importedCount ?: 0, state.importedName.orEmpty()),
+                color = SpartialGrey,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
     }
 }
 

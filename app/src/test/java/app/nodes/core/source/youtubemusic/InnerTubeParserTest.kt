@@ -280,6 +280,54 @@ class InnerTubeParserTest {
     }
 
     @Test
+    fun `artist lookup reads a dynamic title`() {
+        val artistRow = """
+            {"musicResponsiveListItemRenderer":{
+              "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{
+                "dynamicTextViewModel":{"text":{"content":"Night Drive"}}
+              }}}],
+              "navigationEndpoint":{"browseEndpoint":{"browseId":"UCdynamic",
+                "browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ARTIST"}}}}
+            }}
+        """.trimIndent()
+
+        assertEquals("UCdynamic", InnerTubeParser.artistBrowseId(json("""{"contents":[$artistRow]}"""), "Night Drive"))
+    }
+
+    @Test
+    fun `two row card reads a dynamic title and nested collection endpoint`() {
+        val renderer = json(
+            """
+            {"musicTwoRowItemRenderer":{
+              "title":{"dynamicTextViewModel":{"text":{"content":"Afterglow EP"}},
+                "navigationEndpoint":{"browseEndpoint":{"browseId":"MPRE2",
+                  "browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}}}
+            }}
+            """.trimIndent(),
+        )["musicTwoRowItemRenderer"]!!.jsonObject
+
+        val card = InnerTubeParser.twoRowCard(renderer)!!
+        assertEquals("Afterglow EP", card.title)
+        assertEquals("MPRE2", card.collectionId)
+    }
+
+    @Test
+    fun `artist page reads dynamic shelf headings`() {
+        val root = json(
+            """
+            {"shelves":[{"musicCarouselShelfRenderer":{
+              "header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{
+                "dynamicTextViewModel":{"text":{"content":"Popular"}}
+              }}},
+              "contents":[$songRow]
+            }}]}
+            """.trimIndent(),
+        )
+
+        assertEquals("abc123", InnerTubeParser.artistPage(root).popularSongs.single().videoId)
+    }
+
+    @Test
     fun `artist page uses popular songs to select top album and reads release shelf`() {
         val albumCard = """
             {"musicTwoRowItemRenderer":{
