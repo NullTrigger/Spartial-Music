@@ -30,6 +30,13 @@
   Feature requests, beta builds and the rest of the listening crowd.
 </p>
 
+<p align="center">
+  <a href="https://monograph-e4p.pages.dev/">
+    <img src="branding/monograph-studio.jpg" width="128" alt="Monograph Studio wordmark on a textured black background">
+  </a><br>
+  <strong>Designed and built by <a href="https://monograph-e4p.pages.dev/">Monograph Studio</a></strong>
+</p>
+
 **Like the app? ⭐ [Star the repository](https://github.com/NullTrigger/Spartial-Music/stargazers) to support the project.**
 
 <p align="center">
