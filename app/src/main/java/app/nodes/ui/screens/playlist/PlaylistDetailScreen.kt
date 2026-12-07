@@ -384,7 +384,7 @@ fun PlaylistDetailScreen(
         tint = tint,
         showArtwork = true,
     ) {
-        // Keep playlist identity and controls anchored while only the songs scroll.
+        // Keep navigation fixed while playlist details and songs scroll over the gradient.
         Column(Modifier.fillMaxSize()) {
             DetailTopBar(
                     onBack = onBack,
@@ -485,211 +485,215 @@ fun PlaylistDetailScreen(
                     },
             )
 
-            Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = SpartialSpacing.gutter),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    // Keep the identity over the lower part of the cover so
-                    // the artwork, title and wash read as one full-bleed hero.
-                    Spacer(Modifier.height(heroTitleOffset))
-                    Text(
-                        text = stringResource(R.string.playlist_kicker).uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SpartialWhite.copy(alpha = 0.76f),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = SpartialWhite,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    MetaRow(
-                        parts = listOf(
-                            stringResource(R.string.playlist_track_count, tracks.size),
-                            runtimeLabel(tracks.sumOf { it.durationMs }),
-                            playlist?.ownerName?.takeIf { it.isNotBlank() }?.let {
-                                stringResource(R.string.playlist_featuring, it)
-                            }.orEmpty(),
-                            playlist?.createdAt?.let { createdAt ->
-                                val date = remember(createdAt) {
-                                    DateFormat.getDateInstance(DateFormat.MEDIUM)
-                                        .format(Date(createdAt))
-                                }
-                                stringResource(R.string.playlist_created, date)
-                            }.orEmpty(),
-                        ),
-                    )
-                    val description = playlist?.description?.takeIf { it.isNotBlank() }
-                        ?: stringResource(R.string.playlist_description_empty)
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = SpartialGrey,
-                        textAlign = TextAlign.Center,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(24.dp))
-            }
-
-            if (tracks.isNotEmpty()) {
-                Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = SpartialSpacing.gutter),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        PillButton(
-                            text = stringResource(R.string.playlist_play_all),
-                            onClick = playAll,
-                            icon = Icons.Rounded.PlayArrow,
-                            modifier = Modifier.weight(1f),
-                        )
-                        PillButton(
-                            text = stringResource(R.string.playlist_shuffle),
-                            onClick = shuffle,
-                            icon = Icons.Rounded.Shuffle,
-                            style = PillStyle.Glass,
-                        )
-                        CircleIconButton(
-                            icon = when (downloadStatus) {
-                                PlaylistDownloadStatus.NONE -> Icons.Outlined.Download
-                                else -> Icons.Rounded.Download
-                            },
-                            contentDescription = stringResource(
-                                if (downloadStatus == PlaylistDownloadStatus.STORED) {
-                                    R.string.offline_download_remove
-                                } else {
-                                    R.string.offline_download
-                                },
-                            ),
-                            onClick = {
-                                when (downloadStatus) {
-                                    PlaylistDownloadStatus.STORED -> viewModel.removeDownloads()
-                                    else -> viewModel.downloadAll()
-                                }
-                            },
-                            tint = if (downloadStatus == PlaylistDownloadStatus.NONE) {
-                                SpartialGrey
-                            } else {
-                                SpartialWhite
-                            },
-                            filled = downloadStatus != PlaylistDownloadStatus.NONE,
-                            enabled = tracks.any { it.sourceId == SourceId.YOUTUBE_MUSIC },
-                        )
-                    }
-
-                Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = SpartialSpacing.gutter,
-                                end = SpartialSpacing.gutter,
-                                top = 22.dp,
-                                bottom = 6.dp,
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.playlist_tracks).uppercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = SpartialGrey,
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = stringResource(R.string.playlist_track_count, tracks.size),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SpartialGrey,
-                        )
-                    }
-            }
-
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 contentPadding = PaddingValues(bottom = SpartialSpacing.dockSpace),
             ) {
-                if (tracks.isNotEmpty()) {
-                    itemsIndexed(items = tracks, key = { _, track -> track.id }) { index, track ->
-                    // Local playlists can be reordered: a handle drags the row
-                    // one slot at a time, and the store follows underneath.
-                    val rowHeightPx = with(LocalDensity.current) { 76.dp.toPx() }
-                    var dragOffset by remember(track.id) { mutableFloatStateOf(0f) }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = SpartialSpacing.gutter),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        if (state.isLocal) {
-                            Icon(
-                                imageVector = Icons.Rounded.DragHandle,
-                                contentDescription = stringResource(R.string.playlist_drag_handle),
-                                tint = SpartialGrey,
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .padding(horizontal = 8.dp)
-                                    .pointerInput(track.id) {
-                                        detectDragGestures(
-                                            onDragEnd = { dragOffset = 0f },
-                                            onDragCancel = { dragOffset = 0f },
-                                        ) { _, dragAmount ->
-                                            dragOffset += dragAmount.y
-                                            if (dragOffset > rowHeightPx) {
-                                                dragOffset -= rowHeightPx
-                                                viewModel.moveTrack(track.id, 1)
-                                            } else if (dragOffset < -rowHeightPx) {
-                                                dragOffset += rowHeightPx
-                                                viewModel.moveTrack(track.id, -1)
-                                            }
-                                        }
-                                    },
-                            )
-                        }
-                        SongRow(
-                            track = track,
-                            onClick = { playerViewModel.play(track, tracks) },
-                            onLongClick = { AddToPlaylistBus.request(track) },
-                            position = index + 1,
-                            isLiked = track.id in likedIds,
-                            onToggleLike = { viewModel.toggleLike(track) },
-                            showDownload = false,
-                            active = track.id == playerState.current?.id,
-                            activePlaying = track.id == playerState.current?.id &&
-                                playerState.isPlaying,
-                            modifier = Modifier.weight(1f),
-                            menu = {
-                                TrackMenuButton(
-                                    onPlayNext = { playerViewModel.playNext(track) },
-                                    onAddToQueue = { playerViewModel.addToQueue(track) },
-                                    downloadTrack = track,
-                                    onAddToPlaylist = { AddToPlaylistBus.request(track) },
-                                    onRemoveFromPlaylist = if (state.isLocal) {
-                                        { viewModel.removeTrack(track) }
-                                    } else {
-                                        null
-                                    },
-                                    onViewArtist = if (track.artist.isNotBlank()) {
-                                        { onOpenArtist(track.artist) }
-                                    } else {
-                                        null
-                                    },
-                                    onViewAlbum = track.album?.takeIf { it.isNotBlank() }?.let { album ->
-                                        { onOpenAlbum(album, track.albumId) }
-                                    },
-                                )
-                            },
+                        // Keep the identity over the lower part of the cover so
+                        // the artwork, title and wash read as one full-bleed hero.
+                        Spacer(Modifier.height(heroTitleOffset))
+                        Text(
+                            text = stringResource(R.string.playlist_kicker).uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SpartialWhite.copy(alpha = 0.76f),
                         )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = SpartialWhite,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        MetaRow(
+                            parts = listOf(
+                                stringResource(R.string.playlist_track_count, tracks.size),
+                                runtimeLabel(tracks.sumOf { it.durationMs }),
+                                playlist?.ownerName?.takeIf { it.isNotBlank() }?.let {
+                                    stringResource(R.string.playlist_featuring, it)
+                                }.orEmpty(),
+                                playlist?.createdAt?.let { createdAt ->
+                                    val date = remember(createdAt) {
+                                        DateFormat.getDateInstance(DateFormat.MEDIUM)
+                                            .format(Date(createdAt))
+                                    }
+                                    stringResource(R.string.playlist_created, date)
+                                }.orEmpty(),
+                            ),
+                        )
+                        val description = playlist?.description?.takeIf { it.isNotBlank() }
+                            ?: stringResource(R.string.playlist_description_empty)
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = SpartialGrey,
+                            textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(24.dp))
                     }
                 }
-            }
+
+                if (tracks.isNotEmpty()) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = SpartialSpacing.gutter),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PillButton(
+                                text = stringResource(R.string.playlist_play_all),
+                                onClick = playAll,
+                                icon = Icons.Rounded.PlayArrow,
+                                modifier = Modifier.weight(1f),
+                            )
+                            PillButton(
+                                text = stringResource(R.string.playlist_shuffle),
+                                onClick = shuffle,
+                                icon = Icons.Rounded.Shuffle,
+                                style = PillStyle.Glass,
+                            )
+                            CircleIconButton(
+                                icon = when (downloadStatus) {
+                                    PlaylistDownloadStatus.NONE -> Icons.Outlined.Download
+                                    else -> Icons.Rounded.Download
+                                },
+                                contentDescription = stringResource(
+                                    if (downloadStatus == PlaylistDownloadStatus.STORED) {
+                                        R.string.offline_download_remove
+                                    } else {
+                                        R.string.offline_download
+                                    },
+                                ),
+                                onClick = {
+                                    when (downloadStatus) {
+                                        PlaylistDownloadStatus.STORED -> viewModel.removeDownloads()
+                                        else -> viewModel.downloadAll()
+                                    }
+                                },
+                                tint = if (downloadStatus == PlaylistDownloadStatus.NONE) {
+                                    SpartialGrey
+                                } else {
+                                    SpartialWhite
+                                },
+                                filled = downloadStatus != PlaylistDownloadStatus.NONE,
+                                enabled = tracks.any { it.sourceId == SourceId.YOUTUBE_MUSIC },
+                            )
+                        }
+                    }
+
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    start = SpartialSpacing.gutter,
+                                    end = SpartialSpacing.gutter,
+                                    top = 22.dp,
+                                    bottom = 6.dp,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.playlist_tracks).uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = SpartialGrey,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = stringResource(R.string.playlist_track_count, tracks.size),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SpartialGrey,
+                            )
+                        }
+                    }
+
+                    itemsIndexed(items = tracks, key = { _, track -> track.id }) { index, track ->
+                        // Local playlists can be reordered: a handle drags the row
+                        // one slot at a time, and the store follows underneath.
+                        val rowHeightPx = with(LocalDensity.current) { 76.dp.toPx() }
+                        var dragOffset by remember(track.id) { mutableFloatStateOf(0f) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (state.isLocal) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DragHandle,
+                                    contentDescription = stringResource(R.string.playlist_drag_handle),
+                                    tint = SpartialGrey,
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .padding(horizontal = 8.dp)
+                                        .pointerInput(track.id) {
+                                            detectDragGestures(
+                                                onDragEnd = { dragOffset = 0f },
+                                                onDragCancel = { dragOffset = 0f },
+                                            ) { _, dragAmount ->
+                                                dragOffset += dragAmount.y
+                                                if (dragOffset > rowHeightPx) {
+                                                    dragOffset -= rowHeightPx
+                                                    viewModel.moveTrack(track.id, 1)
+                                                } else if (dragOffset < -rowHeightPx) {
+                                                    dragOffset += rowHeightPx
+                                                    viewModel.moveTrack(track.id, -1)
+                                                }
+                                            }
+                                        },
+                                )
+                            }
+                            SongRow(
+                                track = track,
+                                onClick = { playerViewModel.play(track, tracks) },
+                                onLongClick = { AddToPlaylistBus.request(track) },
+                                position = index + 1,
+                                isLiked = track.id in likedIds,
+                                onToggleLike = { viewModel.toggleLike(track) },
+                                showDownload = false,
+                                active = track.id == playerState.current?.id,
+                                activePlaying = track.id == playerState.current?.id &&
+                                    playerState.isPlaying,
+                                modifier = Modifier.weight(1f),
+                                menu = {
+                                    TrackMenuButton(
+                                        onPlayNext = { playerViewModel.playNext(track) },
+                                        onAddToQueue = { playerViewModel.addToQueue(track) },
+                                        downloadTrack = track,
+                                        onAddToPlaylist = { AddToPlaylistBus.request(track) },
+                                        onRemoveFromPlaylist = if (state.isLocal) {
+                                            { viewModel.removeTrack(track) }
+                                        } else {
+                                            null
+                                        },
+                                        onViewArtist = if (track.artist.isNotBlank()) {
+                                            { onOpenArtist(track.artist) }
+                                        } else {
+                                            null
+                                        },
+                                        onViewAlbum = track.album?.takeIf { it.isNotBlank() }?.let { album ->
+                                            { onOpenAlbum(album, track.albumId) }
+                                        },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
 
             when {
                 state.loading && tracks.isEmpty() -> item(key = "loading") {
@@ -714,7 +718,6 @@ fun PlaylistDetailScreen(
             }
 
             item(key = "bottom") { Spacer(Modifier.height(8.dp)) }
-            }
         }
 
         // Rename and delete only exist for local playlists.
