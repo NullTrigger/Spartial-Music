@@ -151,7 +151,7 @@ class YouTubeMusicSource @Inject constructor(
         return runCatching {
             val browseId = innerTube.artistBrowseId(artist)
                 ?: return@runCatching ArtistPage()
-            innerTube.artistPage(browseId)
+            innerTube.artistPage(browseId, artist.trim())
         }.fold(
             onSuccess = { SourceResult.Success(it) },
             onFailure = { it.asFailure() },

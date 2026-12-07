@@ -677,7 +677,7 @@
     <string name="artist_star">Save artist</string>
     <string name="artist_top_songs">Top Songs</string>
     <string name="artist_all_time_top_content">Popular songs · YouTube Music</string>
-    <string name="artist_top_album">Top album</string>
+    <string name="artist_top_album">Top albums</string>
     <string name="artist_new_releases">New releases</string>
     <string name="library_spotify_load_failed">Couldn’t load Spotify playlists.</string>
     <string name="library_spotify_empty">No Spotify playlists were returned for this account.</string>

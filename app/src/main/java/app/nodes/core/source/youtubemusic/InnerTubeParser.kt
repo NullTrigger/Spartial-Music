@@ -122,7 +122,7 @@ internal object InnerTubeParser {
     }
 
     /** Artist browse-page shelves, grouped by the headings YouTube provides. */
-    fun artistPage(root: JsonObject): ArtistPage {
+    fun artistPage(root: JsonObject, artistName: String = ""): ArtistPage {
         val shelves = mutableListOf<Pair<String, List<Track>>>()
 
         fun walk(node: JsonElement) {
@@ -146,7 +146,7 @@ internal object InnerTubeParser {
                         val contents = shelf["contents"] as? JsonArray
                         if (title.isNotBlank() && contents != null) {
                             val tracks = contents.mapNotNull { item ->
-                                (item as? JsonObject)?.let(::rowTrack)
+                                (item as? JsonObject)?.let { rowTrack(it, artistName) }
                             }.distinctBy { it.id }
                             if (tracks.isNotEmpty()) shelves += title to tracks
                         }
@@ -160,39 +160,33 @@ internal object InnerTubeParser {
         walk(root)
 
         val popular = shelves.firstOrNull { (title, _) ->
-            title.contains("popular", ignoreCase = true)
+            title.contains("popular", ignoreCase = true) ||
+                title.equals("top songs", ignoreCase = true) ||
+                title.equals("songs", ignoreCase = true)
         }?.second.orEmpty().filter { it.videoId != null }
-        val releaseShelves = shelves.filter { (title, tracks) ->
+        fun isNewReleaseShelf(title: String): Boolean {
             val heading = title.lowercase()
-            (heading.contains("album") || heading.contains("discography") ||
-                heading.contains("popular release")) && tracks.any { it.collectionId != null }
-        }
-        val popularAlbum = popular.asSequence()
-            .filter { !it.albumId.isNullOrBlank() && !it.album.isNullOrBlank() }
-            .groupBy { it.albumId!! }
-            .maxByOrNull { (_, tracks) -> tracks.size }
-            ?.let { (albumId, tracks) ->
-                val representative = tracks.first()
-                releaseShelves.asSequence()
-                    .flatMap { it.second.asSequence() }
-                    .firstOrNull { it.collectionId == albumId }
-                    ?: Track(
-                        id = "ytmusic-collection-$albumId",
-                        title = representative.album.orEmpty(),
-                        artist = representative.artist,
-                        artworkUri = representative.artworkUri,
-                        sourceId = SourceId.YOUTUBE_MUSIC,
-                        collectionId = albumId,
-                        externalUrl = "https://music.youtube.com/browse/$albumId",
-                    )
-            }
-        val topAlbums = listOfNotNull(popularAlbum).take(1)
-        val newReleases = shelves.filter { (title, _) ->
-            val heading = title.lowercase()
-            heading.contains("new release") || heading.contains("latest release") ||
-                heading.contains("singles") ||
+            return heading.contains("new release") || heading.contains("latest release") ||
+                heading.contains("new album") || heading.contains("latest album") ||
+                heading.contains("single") ||
                 Regex("\\beps?\\b", RegexOption.IGNORE_CASE).containsMatchIn(title)
+        }
+
+        // Use the album and release cards YouTube Music actually returns for
+        // this artist. Popular-song album IDs are not a reliable ranking for
+        // albums, so do not synthesize or guess cards from those songs.
+        val topAlbums = shelves.filter { (title, _) ->
+            val heading = title.lowercase()
+            !isNewReleaseShelf(title) && (
+                heading.contains("album") || heading.contains("discography") ||
+                    heading.contains("popular release") || heading.contains("top release")
+                )
         }.flatMap { it.second }
+            .filter { it.collectionId != null }
+            .distinctBy { it.collectionId }
+            .take(6)
+        val newReleases = shelves.filter { (title, _) -> isNewReleaseShelf(title) }
+            .flatMap { it.second }
             .filter { it.collectionId != null }
             .distinctBy { it.collectionId }
             .take(6)
@@ -243,12 +237,17 @@ internal object InnerTubeParser {
     }
 
     /** One home carousel row: a song, or an album/playlist card. */
-    private fun rowTrack(row: JsonObject): Track? {
+    private fun rowTrack(row: JsonObject, fallbackArtist: String? = null): Track? {
         (row["musicResponsiveListItemRenderer"] as? JsonObject)?.let { song ->
-            return songRow(song)
+            val track = songRow(song) ?: return null
+            return if (track.artist.isBlank() && !fallbackArtist.isNullOrBlank()) {
+                track.copy(artist = fallbackArtist)
+            } else {
+                track
+            }
         }
         (row["musicTwoRowItemRenderer"] as? JsonObject)?.let { card ->
-            return twoRowCard(card)
+            return twoRowCard(card, fallbackArtist)
         }
         return null
     }
@@ -311,7 +310,7 @@ internal object InnerTubeParser {
      * endpoint it becomes a collection card the UI opens instead of playing.
      * Artist and mood cards are skipped - they have no tracks to show here.
      */
-    fun twoRowCard(row: JsonObject): Track? {
+    fun twoRowCard(row: JsonObject, fallbackArtist: String? = null): Track? {
         val titleElement = row["title"] ?: return null
         val titleRuns = titleElement.runs().orEmpty()
         val title = titleRuns.joinToString("") {
@@ -351,7 +350,10 @@ internal object InnerTubeParser {
             return Track(
                 id = "ytmusic-collection-$browseId",
                 title = title,
-                artist = artists.ifBlank { if (pageType == PAGE_ALBUM) "Album" else "Playlist" },
+                artist = artists.ifBlank {
+                    fallbackArtist?.takeIf { it.isNotBlank() }
+                        ?: if (pageType == PAGE_ALBUM) "Album" else "Playlist"
+                },
                 artworkUri = artwork,
                 durationMs = 0L,
                 sourceId = SourceId.YOUTUBE_MUSIC,

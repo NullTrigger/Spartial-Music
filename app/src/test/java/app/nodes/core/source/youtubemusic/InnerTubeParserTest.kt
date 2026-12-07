@@ -328,30 +328,43 @@ class InnerTubeParserTest {
     }
 
     @Test
-    fun `artist page uses popular songs to select top album and reads release shelf`() {
+    fun `artist page uses explicit album and singles shelves`() {
         val albumCard = """
             {"musicTwoRowItemRenderer":{
               "title":{"runs":[{"text":"Neon Skyline","navigationEndpoint":{"browseEndpoint":{
                 "browseId":"MPRE1","browseEndpointContextSupportedConfigs":{
-                  "browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}}}]},
-              "subtitle":{"runs":[{"text":"Placeholder Trio"}]}
+                  "browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}}}]}
             }}
         """.trimIndent()
+        val secondAlbumCard = albumCard.replace("Neon Skyline", "Blue Hour")
+            .replace("MPRE1", "MPRE3")
         val releaseCard = albumCard.replace("Neon Skyline", "Afterglow EP")
             .replace("MPRE1", "MPRE2")
         val root = json("""
             {"shelves":[
               {"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Popular"}]}}},"contents":[$songRow]}},
-              {"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Albums"}]}}},"contents":[$albumCard]}},
+              {"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Albums"}]}}},"contents":[$albumCard,$secondAlbumCard]}},
               {"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Singles & EPs"}]}}},"contents":[$releaseCard]}}
             ]}
         """.trimIndent())
 
-        val page = InnerTubeParser.artistPage(root)
+        val page = InnerTubeParser.artistPage(root, artistName = "Placeholder Trio")
 
         assertEquals("abc123", page.popularSongs.single().videoId)
-        assertEquals("MPRE1", page.topAlbums.single().collectionId)
+        assertEquals(listOf("MPRE1", "MPRE3"), page.topAlbums.map { it.collectionId })
+        assertEquals("Placeholder Trio", page.topAlbums.first().artist)
         assertEquals("Afterglow EP", page.newReleases.single().title)
+    }
+
+    @Test
+    fun `artist page does not guess albums from popular songs`() {
+        val page = InnerTubeParser.artistPage(
+            json("""{"shelves":[
+              {"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Popular"}]}}},"contents":[$songRow,$songRow]}}
+            ]}""".trimIndent()),
+        )
+
+        assertTrue(page.topAlbums.isEmpty())
     }
 
     @Test

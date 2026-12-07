@@ -185,14 +185,14 @@ class InnerTubeClient @Inject constructor(
     }
 
     /** Artist page as YouTube Music presents its popularity and release shelves. */
-    internal suspend fun artistPage(artistBrowseId: String): ArtistPage =
+    internal suspend fun artistPage(artistBrowseId: String, artistName: String): ArtistPage =
         withContext(Dispatchers.IO) {
             val payload = buildJsonObject {
                 put("context", contextFor(WEB_REMIX))
                 put("browseId", artistBrowseId)
             }
             val root = withRetry { post("browse", payload, WEB_REMIX, authenticated = true) }
-            InnerTubeParser.artistPage(root)
+            InnerTubeParser.artistPage(root, artistName)
         }
 
     /** Songs matching [query], ranked as YouTube Music ranks them. */
