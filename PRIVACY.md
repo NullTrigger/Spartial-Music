@@ -98,7 +98,12 @@ is covered by its own
   one in Settings permits its requests. Paxsenix also reads a public token from
   Apple's public Music web-player page and uses its lyrics service; no Apple
   account is used. No app account cookie or listening history is sent to lyrics
-  providers. See [docs/LYRICS.md](docs/LYRICS.md) for details.
+  providers. If you choose **Translate to …** in the lyrics menu, the displayed
+  lyric text and destination language are sent over HTTPS to Google's
+  unofficial, keyless public translation endpoint. This translation is optional
+  and on-demand; Google
+  processes the text under its own terms and privacy policy. Translated lines
+  are cached in memory only. See [docs/LYRICS.md](docs/LYRICS.md) for details.
 - **Listen Together relay.** Shared listening is optional and does not connect
   until you accept its one-time notice. Every session uses the same third-party
   relay address built into the app, so both ends of a room meet on one server.

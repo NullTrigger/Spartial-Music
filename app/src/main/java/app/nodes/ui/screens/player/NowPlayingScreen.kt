@@ -170,6 +170,7 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTube
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 private enum class PlayerMode { CONTROLS, LYRICS, QUEUE }
 
@@ -224,12 +225,28 @@ fun NowPlayingScreen(
     val suggestions by playerViewModel.suggestions.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val lyricsLoading by viewModel.lyricsLoading.collectAsStateWithLifecycle()
+    val translatedLyrics by viewModel.translatedLyrics.collectAsStateWithLifecycle()
+    val translatedLanguage by viewModel.translatedLanguage.collectAsStateWithLifecycle()
+    val showTranslatedLyricsState by viewModel.showTranslatedLyrics.collectAsStateWithLifecycle()
+    val translationLoading by viewModel.translationLoading.collectAsStateWithLifecycle()
+    val translationError by viewModel.translationError.collectAsStateWithLifecycle()
     val liked by viewModel.liked.collectAsStateWithLifecycle()
     val keepScreenOn by viewModel.keepScreenOn.collectAsStateWithLifecycle()
     val lyricsAutoScroll by viewModel.lyricsAutoScroll.collectAsStateWithLifecycle()
     val animatedCover by viewModel.animatedCover.collectAsStateWithLifecycle()
     val animatedCoversEnabled by viewModel.animatedCoversEnabled.collectAsStateWithLifecycle()
     val track = playerState.current
+    val targetLanguage = LocalConfiguration.current.locales.get(0)?.toLanguageTag()
+        ?.takeIf { it != "und" }
+        ?: Locale.getDefault().toLanguageTag().takeIf { it != "und" }
+        ?: "en"
+    val targetLanguageName = remember(targetLanguage) {
+        Locale.forLanguageTag(targetLanguage).getDisplayLanguage(Locale.getDefault())
+    }
+    val showTranslatedLyrics = showTranslatedLyricsState &&
+        translatedLanguage?.substringBefore('-') == targetLanguage.substringBefore('-')
+    val translationCached = translatedLyrics != null &&
+        translatedLanguage?.substringBefore('-') == targetLanguage.substringBefore('-')
 
     KeepScreenOn(keepScreenOn)
 
@@ -451,6 +468,18 @@ fun NowPlayingScreen(
                     mode = mode,
                     onExitMode = { mode = PlayerMode.CONTROLS },
                     onReFetchLyrics = { viewModel.refreshLyrics() },
+                    onToggleTranslation = {
+                        when {
+                            showTranslatedLyrics -> viewModel.showOriginalLyrics()
+                            translatedLyrics != null -> viewModel.showTranslatedLyrics()
+                            else -> viewModel.translateLyrics(targetLanguage)
+                        }
+                    },
+                    translated = showTranslatedLyrics,
+                    translationLoading = translationLoading,
+                    translationAvailable = lyrics.lines.isNotEmpty() && !lyricsLoading,
+                    translationCached = translationCached,
+                    translationTargetLanguage = targetLanguageName,
                     lyricProviders = lyricProviders,
                     activeProviderName = lyrics.provider,
                     onPickProvider = { viewModel.refreshLyrics(preferProvider = it) },
@@ -508,7 +537,12 @@ fun NowPlayingScreen(
                         )
 
                         PlayerMode.LYRICS -> LyricsMode(
-                            result = lyrics,
+                            result = lyrics.copy(
+                                lines = if (showTranslatedLyrics) translatedLyrics ?: lyrics.lines else lyrics.lines,
+                            ),
+                            translated = showTranslatedLyrics,
+                            translationError = translationError,
+                            translationLoading = translationLoading,
                             loading = lyricsLoading,
                             positionMs = playerState.positionMs,
                             autoScroll = lyricsAutoScroll,
@@ -614,6 +648,12 @@ private fun PlayerTopBar(
     mode: PlayerMode,
     onExitMode: () -> Unit,
     onReFetchLyrics: (() -> Unit)? = null,
+    onToggleTranslation: (() -> Unit)? = null,
+    translated: Boolean = false,
+    translationLoading: Boolean = false,
+    translationAvailable: Boolean = false,
+    translationCached: Boolean = false,
+    translationTargetLanguage: String = "",
     lyricProviders: List<Pair<String, String>> = emptyList(),
     activeProviderName: String? = null,
     onPickProvider: ((String) -> Unit)? = null,
@@ -652,6 +692,52 @@ private fun PlayerTopBar(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
                 ) {
+                    if (onToggleTranslation != null) {
+                        DropdownMenuItem(
+                            enabled = !translationLoading && (translated || translationCached || translationAvailable),
+                            text = {
+                                Column {
+                                    Text(
+                                        text = when {
+                                            translationLoading -> stringResource(R.string.player_lyrics_translating)
+                                            translated -> stringResource(R.string.player_lyrics_show_original)
+                                            translationCached -> stringResource(R.string.player_lyrics_show_translated)
+                                            else -> stringResource(
+                                                R.string.player_lyrics_translate_to,
+                                                translationTargetLanguage,
+                                            )
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = SpartialWhite,
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            when {
+                                                translated -> R.string.player_lyrics_translation_original_detail
+                                                translationCached -> R.string.player_lyrics_translation_cached_detail
+                                                else -> R.string.player_lyrics_translation_detail
+                                            },
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SpartialGrey,
+                                    )
+                                }
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (translated || translationCached) Icons.Rounded.Check else Icons.Rounded.Lyrics,
+                                    contentDescription = null,
+                                    tint = SpartialGrey,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            onClick = {
+                                expanded = false
+                                onToggleTranslation()
+                            },
+                        )
+                        HorizontalDivider()
+                    }
                     DropdownMenuItem(
                         text = {
                             Text(
@@ -870,6 +956,9 @@ private fun StreamQualityStatus(
 @Composable
 private fun LyricsMode(
     result: LyricsResult,
+    translated: Boolean,
+    translationError: Boolean,
+    translationLoading: Boolean,
     loading: Boolean,
     positionMs: Long,
     autoScroll: Boolean,
@@ -927,6 +1016,26 @@ private fun LyricsMode(
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (translationLoading) {
+                item(key = "lyrics-translation-loading") {
+                    Text(
+                        text = stringResource(R.string.player_lyrics_translating),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SpartialGrey,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            if (translationError) {
+                item(key = "lyrics-translation-error") {
+                    Text(
+                        text = stringResource(R.string.player_lyrics_translation_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
             itemsIndexed(
                 items = result.lines,
                 key = { index, line -> "lyric-$index-${line.timeMs}" },
@@ -939,6 +1048,18 @@ private fun LyricsMode(
             }
             // Credit: where the lyrics came from is always shown, never a
             // toggle - the network sources are other people's work.
+            if (translated) {
+                item(key = "lyrics-translation-credit") {
+                    Text(
+                        text = stringResource(R.string.player_lyrics_translation_credit),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SpartialGreyDim,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    )
+                }
+            }
             result.provider?.let { provider ->
                 item(key = "lyrics-credit") {
                     Text(

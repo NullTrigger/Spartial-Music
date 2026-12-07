@@ -17,7 +17,9 @@ import app.nodes.core.data.LibraryRepository
 import app.nodes.core.data.LyricsRepository
 import app.nodes.core.data.LyricsResult
 import app.nodes.core.data.SettingsRepository
+import app.nodes.core.lyrics.LyricsTranslation
 import app.nodes.core.integrations.IntegrationPreferences
+import app.nodes.core.model.LyricLine
 import app.nodes.core.model.Track
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -49,6 +51,7 @@ class NowPlayingViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val integrationPreferences: IntegrationPreferences,
     private val coverResolver: CoverResolver,
+    private val lyricsTranslation: LyricsTranslation,
 ) : ViewModel() {
 
     /** Drives the screen-awake flag while Now Playing is open. */
@@ -71,6 +74,21 @@ class NowPlayingViewModel @Inject constructor(
     private val _lyricsLoading = MutableStateFlow(false)
     val lyricsLoading: StateFlow<Boolean> = _lyricsLoading.asStateFlow()
 
+    private val _translatedLyrics = MutableStateFlow<List<LyricLine>?>(null)
+    val translatedLyrics: StateFlow<List<LyricLine>?> = _translatedLyrics.asStateFlow()
+
+    private val _translatedLanguage = MutableStateFlow<String?>(null)
+    val translatedLanguage: StateFlow<String?> = _translatedLanguage.asStateFlow()
+
+    private val _showTranslatedLyrics = MutableStateFlow(false)
+    val showTranslatedLyrics: StateFlow<Boolean> = _showTranslatedLyrics.asStateFlow()
+
+    private val _translationLoading = MutableStateFlow(false)
+    val translationLoading: StateFlow<Boolean> = _translationLoading.asStateFlow()
+
+    private val _translationError = MutableStateFlow(false)
+    val translationError: StateFlow<Boolean> = _translationError.asStateFlow()
+
     private val _liked = MutableStateFlow(false)
     val liked: StateFlow<Boolean> = _liked.asStateFlow()
 
@@ -86,6 +104,8 @@ class NowPlayingViewModel @Inject constructor(
     private var likedJob: Job? = null
     private var animatedCoverJob: Job? = null
     private var lyricsJob: Job? = null
+    private var translationJob: Job? = null
+    private var translationGeneration = 0
     private var current: Track? = null
 
     init {
@@ -114,6 +134,9 @@ class NowPlayingViewModel @Inject constructor(
         current = track
         likedJob?.cancel()
         lyricsJob?.cancel()
+        translationJob?.cancel()
+        translationGeneration++
+        clearTranslationState()
         if (track == null) {
             animatedCoverJob?.cancel()
             _animatedCover.value = null
@@ -261,6 +284,9 @@ class NowPlayingViewModel @Inject constructor(
     /** "Refresh lyrics": steps over every cache and asks the providers again. */
     fun refreshLyrics(preferProvider: String? = null) {
         val track = current ?: return
+        translationJob?.cancel()
+        translationGeneration++
+        clearTranslationState()
         lyricsJob?.cancel()
         lyricsJob = viewModelScope.launch {
             _lyricsLoading.value = true
@@ -270,6 +296,62 @@ class NowPlayingViewModel @Inject constructor(
                 _lyricsLoading.value = false
             }
         }
+    }
+
+    /** Starts an on-demand translation of the currently displayed lyric lines. */
+    fun translateLyrics(targetLanguage: String) {
+        val trackId = current?.id ?: return
+        val sourceLines = _lyrics.value.lines
+        if (sourceLines.isEmpty()) return
+
+        translationJob?.cancel()
+        val requestGeneration = ++translationGeneration
+        _translationLoading.value = true
+        _translationError.value = false
+        translationJob = viewModelScope.launch {
+            try {
+                val translated = lyricsTranslation.translate(sourceLines, targetLanguage)
+                if (requestGeneration == translationGeneration &&
+                    current?.id == trackId && _lyrics.value.lines == sourceLines
+                ) {
+                    _translatedLyrics.value = translated
+                    _translatedLanguage.value = targetLanguage
+                    _showTranslatedLyrics.value = true
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (requestGeneration == translationGeneration && current?.id == trackId) {
+                    _translationError.value = true
+                }
+            } finally {
+                if (requestGeneration == translationGeneration) {
+                    _translationLoading.value = false
+                }
+            }
+        }
+    }
+
+    /** Returns to the original lyrics without discarding the translated copy. */
+    fun showOriginalLyrics() {
+        _showTranslatedLyrics.value = false
+        _translationError.value = false
+    }
+
+    /** Shows a translation already resolved for the current lyrics. */
+    fun showTranslatedLyrics() {
+        if (_translatedLyrics.value != null) {
+            _showTranslatedLyrics.value = true
+            _translationError.value = false
+        }
+    }
+
+    private fun clearTranslationState() {
+        _translatedLyrics.value = null
+        _translatedLanguage.value = null
+        _showTranslatedLyrics.value = false
+        _translationLoading.value = false
+        _translationError.value = false
     }
 
     /** Sources for the lyrics menu, in the order the lookup asks them. */

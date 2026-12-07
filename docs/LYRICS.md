@@ -66,6 +66,20 @@ tracks) the video id. See [PRIVACY.md](../PRIVACY.md).
   It is deliberately last: captions are whatever the uploader typed, so a real
   lyric sheet from any earlier provider beats them.
 
+## On-demand translation
+
+The lyrics menu can translate the currently displayed lines into the device's
+language. Translation is never automatic: choosing **Translate to …** sends the
+lyric text and destination language to `translate.googleapis.com` over HTTPS. This is an unofficial,
+keyless endpoint rather than a supported translation API; Google
+may change or block it without notice. Google processes the text under its own
+terms and privacy policy. No track metadata, account cookie or listening
+history is included in the translation request. The source lyrics remain
+available from the same menu, line order and line timings are preserved, and
+translated copies are cached only in memory for the current app process. Word
+sync is removed from translated lines because source-language word boundaries
+do not reliably match translated words.
+
 Providers must never throw: a network error is `LyricsPayload.Failed`, a miss is
 `LyricsPayload.NotFound`. The repository handles timeouts, cancellation and
 parsing failures, so a dead provider costs the lyrics, not playback.
