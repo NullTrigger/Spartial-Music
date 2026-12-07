@@ -113,7 +113,7 @@ class SpotifyApi @Inject constructor(
         if (!isConnected()) return Result.failure(IllegalStateException("not_connected"))
         return withContext(Dispatchers.IO) { runCatching {
         val result = mutableListOf<SpotifyPlaylist>()
-        var path: String? = "/v1/me/playlists?limit=50"
+        var path: String? = "/v1/me/playlists?limit=$PLAYLIST_PAGE_LIMIT"
         while (path != null) {
             val page = apiObject(path) ?: error("Spotify playlist request failed")
             val playlistContainer = page["playlists"]
@@ -138,7 +138,23 @@ class SpotifyApi @Inject constructor(
                         ?.let { (it as? JsonObject)?.text("url") },
                 )
             }
-            path = page.text("next")?.let(::apiPath)
+            val next = page.text("next")?.let(::apiPath)
+            path = when {
+                next == null -> null
+                next.substringBefore('?').let { it.startsWith("/v1/users/") && it.endsWith("/playlists") } -> {
+                    // Spotify can return a legacy /users/{id}/playlists continuation
+                    // even though that endpoint was removed. Continue through /me instead.
+                    if (items.isEmpty()) {
+                        null
+                    } else {
+                        val limit = (page.long("limit") ?: PLAYLIST_PAGE_LIMIT.toLong())
+                            .coerceIn(1L, PLAYLIST_PAGE_LIMIT.toLong())
+                        val offset = (page.long("offset") ?: result.size.toLong()) + limit
+                        "/v1/me/playlists?limit=$limit&offset=$offset"
+                    }
+                }
+                else -> next
+            }
         }
         result
     } }
@@ -365,6 +381,7 @@ class SpotifyApi @Inject constructor(
         private const val CLIENT_TOKEN_URL = "https://clienttoken.spotify.com/v1/clienttoken"
         private const val PATHFINDER_URL = "https://api-partner.spotify.com/pathfinder/v2/query"
         private const val CANVAS_OPERATION = "canvas"
+        private const val PLAYLIST_PAGE_LIMIT = 50
         // Spotify rotates persisted-query hashes as the web player is deployed.
         private const val CANVAS_QUERY_HASH =
             "575138ab27cd5c1b3e54da54d0a7cc8d85485402de26340c2145f0f6bb5e7a9f"
