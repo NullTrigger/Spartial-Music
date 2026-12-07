@@ -718,6 +718,7 @@ fun PlaylistDetailScreen(
             }
 
             item(key = "bottom") { Spacer(Modifier.height(8.dp)) }
+            }
         }
 
         // Rename and delete only exist for local playlists.
