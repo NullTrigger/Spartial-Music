@@ -34,6 +34,8 @@ import app.nodes.core.data.LibraryRepository
 import app.nodes.core.integrations.IntegrationPreferences
 import app.nodes.core.integrations.spotify.SpotifyApi
 import app.nodes.core.integrations.spotify.SpotifyPlaylist
+import app.nodes.core.integrations.spotify.SpotifyPlaylistException
+import app.nodes.core.integrations.spotify.SpotifyPlaylistLoadIssue
 import app.nodes.core.model.AddToPlaylistResult
 import app.nodes.core.model.SourceResult
 import app.nodes.core.source.SourceRegistry
@@ -58,6 +60,7 @@ data class SpotifyRailState(
     val playlists: List<SpotifyPlaylist> = emptyList(),
     val busy: Boolean = false,
     val loadFailed: Boolean = false,
+    val loadIssue: SpotifyPlaylistLoadIssue? = null,
     val message: String? = null,
     val importedCount: Int? = null,
     val importedName: String? = null,
@@ -100,13 +103,15 @@ class SpotifyRailViewModel @Inject constructor(
 
     private fun load(force: Boolean = false) = viewModelScope.launch {
         if (!force && loaded) return@launch
-        _state.value = _state.value.copy(loading = true, loadFailed = false)
+        _state.value = _state.value.copy(loading = true, loadFailed = false, loadIssue = null)
         val result = api.playlists()
+        val issue = (result.exceptionOrNull() as? SpotifyPlaylistException)?.issue
         _state.value = _state.value.copy(
             loading = false,
             connected = api.isConnected(),
             playlists = result.getOrNull() ?: _state.value.playlists,
             loadFailed = result.isFailure,
+            loadIssue = issue,
         )
         if (result.isSuccess) loaded = true
     }
@@ -226,8 +231,18 @@ fun SpotifyLibraryRail(viewModel: SpotifyRailViewModel = hiltViewModel()) {
         if (state.loadFailed) {
             Text(
                 stringResource(
-                    if (state.connected) R.string.library_spotify_load_failed
-                    else R.string.library_spotify_session_missing,
+                    if (state.connected) {
+                        when (state.loadIssue) {
+                            SpotifyPlaylistLoadIssue.AUTHENTICATION -> R.string.library_spotify_auth_failed
+                            SpotifyPlaylistLoadIssue.ACCESS_DENIED -> R.string.library_spotify_access_denied
+                            SpotifyPlaylistLoadIssue.RATE_LIMITED -> R.string.library_spotify_rate_limited
+                            SpotifyPlaylistLoadIssue.NETWORK -> R.string.library_spotify_network_failed
+                            SpotifyPlaylistLoadIssue.SERVICE -> R.string.library_spotify_service_failed
+                            SpotifyPlaylistLoadIssue.RESPONSE, null -> R.string.library_spotify_load_failed
+                        }
+                    } else {
+                        R.string.library_spotify_session_missing
+                    },
                 ),
                 color = SpartialGrey,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

@@ -10,6 +10,7 @@ import android.webkit.CookieManager
 import app.nodes.core.integrations.IntegrationService
 import app.nodes.core.integrations.IntegrationVault
 import app.nodes.core.model.Track
+import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -115,7 +116,7 @@ class SpotifyApi @Inject constructor(
         val result = mutableListOf<SpotifyPlaylist>()
         var path: String? = "/v1/me/playlists?limit=$PLAYLIST_PAGE_LIMIT"
         while (path != null) {
-            val page = apiObject(path) ?: error("Spotify playlist request failed")
+            val page = playlistApiObject(path)
             val playlistContainer = page["playlists"]
             val items = page["items"] as? JsonArray
                 ?: (playlistContainer as? JsonObject)?.get("items") as? JsonArray
@@ -239,7 +240,7 @@ class SpotifyApi @Inject constructor(
         val result = mutableListOf<SpotifyTrack>()
         var path: String? = "/v1/playlists/${Uri.encode(playlistId)}/items?limit=100"
         while (path != null) {
-            val page = apiObject(path) ?: error("Spotify playlist request failed")
+            val page = playlistApiObject(path)
             page["items"]?.jsonArray.orEmpty().forEach { entry ->
                 val item = entry.jsonObject["item"]?.jsonObject ?: return@forEach
                 val title = item.text("name") ?: return@forEach
@@ -251,6 +252,56 @@ class SpotifyApi @Inject constructor(
         }
         result
     } }
+    }
+
+    private data class PlaylistApiResponse(val status: Int, val body: JsonObject?)
+
+    private suspend fun playlistApiObject(path: String): JsonObject = withContext(Dispatchers.IO) {
+        if (!path.startsWith("/") || path.startsWith("//")) {
+            throw SpotifyPlaylistException(SpotifyPlaylistLoadIssue.RESPONSE)
+        }
+
+        suspend fun request(token: String): PlaylistApiResponse = withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder().url("https://api.spotify.com$path")
+                    .header("Authorization", "Bearer $token")
+                    .header("User-Agent", USER_AGENT)
+                    .build()
+                http.newCall(req).execute().use { response ->
+                    val body = if (response.isSuccessful) {
+                        runCatching {
+                            json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject
+                        }.getOrNull()
+                    } else {
+                        null
+                    }
+                    PlaylistApiResponse(response.code, body)
+                }
+            } catch (error: IOException) {
+                throw SpotifyPlaylistException(SpotifyPlaylistLoadIssue.NETWORK, error)
+            }
+        }
+
+        var token = accessToken()
+            ?: throw SpotifyPlaylistException(SpotifyPlaylistLoadIssue.AUTHENTICATION)
+        var response = request(token)
+        if (response.status == 401) {
+            clearTokenCache()
+            token = accessToken()
+                ?: throw SpotifyPlaylistException(SpotifyPlaylistLoadIssue.AUTHENTICATION)
+            response = request(token)
+        }
+        if (response.status !in 200..299) {
+            val issue = when (response.status) {
+                401 -> SpotifyPlaylistLoadIssue.AUTHENTICATION
+                403 -> SpotifyPlaylistLoadIssue.ACCESS_DENIED
+                429 -> SpotifyPlaylistLoadIssue.RATE_LIMITED
+                in 500..599 -> SpotifyPlaylistLoadIssue.SERVICE
+                else -> SpotifyPlaylistLoadIssue.RESPONSE
+            }
+            throw SpotifyPlaylistException(issue)
+        }
+        response.body ?: throw SpotifyPlaylistException(SpotifyPlaylistLoadIssue.RESPONSE)
     }
 
     private fun apiPath(next: String): String? = runCatching {
@@ -414,6 +465,20 @@ class SpotifyApi @Inject constructor(
         }.getOrNull()
     }
 }
+
+enum class SpotifyPlaylistLoadIssue {
+    AUTHENTICATION,
+    ACCESS_DENIED,
+    RATE_LIMITED,
+    NETWORK,
+    SERVICE,
+    RESPONSE,
+}
+
+class SpotifyPlaylistException(
+    val issue: SpotifyPlaylistLoadIssue,
+    cause: Throwable? = null,
+) : IOException("Spotify playlist request failed: $issue", cause)
 
 data class SpotifyPlaylist(
     val id: String,

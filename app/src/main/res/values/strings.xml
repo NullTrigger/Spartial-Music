@@ -680,6 +680,11 @@
     <string name="artist_top_album">Top albums</string>
     <string name="artist_new_releases">New releases</string>
     <string name="library_spotify_load_failed">Couldn’t load Spotify playlists.</string>
+    <string name="library_spotify_auth_failed">Spotify rejected the session. Reconnect Spotify in Settings → Integrations.</string>
+    <string name="library_spotify_access_denied">Spotify denied access to these playlists. Reconnect the account or check playlist access.</string>
+    <string name="library_spotify_rate_limited">Spotify is receiving too many requests. Wait a moment and retry.</string>
+    <string name="library_spotify_network_failed">Couldn’t reach Spotify. Check your connection and retry.</string>
+    <string name="library_spotify_service_failed">Spotify is temporarily unavailable. Retry in a moment.</string>
     <string name="library_spotify_empty">No Spotify playlists were returned for this account.</string>
     <string name="library_spotify_import_failed">Couldn’t import that Spotify playlist. Please retry.</string>
     <string name="library_spotify_session_missing">Spotify needs to be reconnected in Settings → Integrations.</string>
