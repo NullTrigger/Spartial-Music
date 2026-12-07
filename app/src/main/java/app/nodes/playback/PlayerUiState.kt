@@ -27,6 +27,11 @@ data class PlayerUiState(
     val queueIndex: Int = 0,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
+    /** True only while a YouTube Music stream is being selected/resolved. */
+    val isResolvingAudioQuality: Boolean = false,
+    /** MIME type and bitrate of the selected stream, when available. */
+    val audioMimeType: String? = null,
+    val audioBitrate: Int = 0,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     /**

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -359,7 +358,8 @@ fun PlaylistDetailScreen(
         ?: stringResource(R.string.playlist_kicker)
     val artworkUri = playlist?.artworkUri ?: tracks.firstOrNull()?.artworkUri
     val tint = rememberArtworkTint(artworkUri, title)
-    val heroTitleOffset = LocalConfiguration.current.screenHeightDp.dp * 0.54f
+    val heroTitleOffset = (LocalConfiguration.current.screenHeightDp.dp * 0.20f)
+        .coerceAtMost(170.dp)
     val allLiked = tracks.isNotEmpty() && tracks.all { it.id in likedIds }
     var menuOpen by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
@@ -384,14 +384,9 @@ fun PlaylistDetailScreen(
         tint = tint,
         showArtwork = true,
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-            contentPadding = PaddingValues(bottom = SpartialSpacing.dockSpace),
-        ) {
-            item(key = "top") {
-                DetailTopBar(
+        // Keep playlist identity and controls anchored while only the songs scroll.
+        Column(Modifier.fillMaxSize()) {
+            DetailTopBar(
                     onBack = onBack,
                     actions = {
                         Box {
@@ -488,11 +483,9 @@ fun PlaylistDetailScreen(
                             }
                         }
                     },
-                )
-            }
+            )
 
-            item(key = "header") {
-                Column(
+            Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = SpartialSpacing.gutter),
@@ -544,12 +537,10 @@ fun PlaylistDetailScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(24.dp))
-                }
             }
 
             if (tracks.isNotEmpty()) {
-                item(key = "actions") {
-                    Row(
+                Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = SpartialSpacing.gutter),
@@ -595,10 +586,8 @@ fun PlaylistDetailScreen(
                             enabled = tracks.any { it.sourceId == SourceId.YOUTUBE_MUSIC },
                         )
                     }
-                }
 
-                item(key = "tracks-head") {
-                    Row(
+                Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
@@ -621,9 +610,16 @@ fun PlaylistDetailScreen(
                             color = SpartialGrey,
                         )
                     }
-                }
+            }
 
-                itemsIndexed(items = tracks, key = { _, track -> track.id }) { index, track ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(bottom = SpartialSpacing.dockSpace),
+            ) {
+                if (tracks.isNotEmpty()) {
+                    itemsIndexed(items = tracks, key = { _, track -> track.id }) { index, track ->
                     // Local playlists can be reordered: a handle drags the row
                     // one slot at a time, and the store follows underneath.
                     val rowHeightPx = with(LocalDensity.current) { 76.dp.toPx() }
@@ -718,6 +714,7 @@ fun PlaylistDetailScreen(
             }
 
             item(key = "bottom") { Spacer(Modifier.height(8.dp)) }
+            }
         }
 
         // Rename and delete only exist for local playlists.

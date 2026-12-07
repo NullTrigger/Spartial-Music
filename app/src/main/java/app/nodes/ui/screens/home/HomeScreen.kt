@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +50,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -57,6 +60,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
@@ -157,10 +161,28 @@ fun HomeScreen(
         animationSpec = tween<Color>(if (reducedMotion) 0 else HERO_WASH_MS),
         label = "heroWash",
     )
+    var homeRootTopInRootPx by remember { mutableFloatStateOf(0f) }
+    var searchTopInContentPx by remember { mutableFloatStateOf(Float.NaN) }
+    val density = LocalDensity.current
+    val bannerBottomPx = with(density) { bannerHeight().toPx() }
+    val heroBleedHeight = if (searchTopInContentPx.isFinite()) {
+        with(density) {
+            (searchTopInContentPx - homeRootTopInRootPx - bannerBottomPx)
+                .coerceAtLeast(0f)
+                .toDp()
+        }
+    } else {
+        HERO_BLEED_HEIGHT
+    }
+
+    androidx.compose.runtime.LaunchedEffect(state.searchSuggestions.isNotEmpty()) {
+        if (state.searchSuggestions.isEmpty()) searchTopInContentPx = Float.NaN
+    }
 
     Box(
         Modifier
             .fillMaxSize()
+            .onGloballyPositioned { homeRootTopInRootPx = it.positionInRoot().y }
             .background(SpartialBlack),
     ) {
         val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -181,6 +203,7 @@ fun HomeScreen(
             HeroBleed(
                 wash = heroWash,
                 listState = listState,
+                bleedHeight = heroBleedHeight,
             )
         }
         LazyColumn(
@@ -315,6 +338,15 @@ fun HomeScreen(
                             }
                         },
                         onSeeAll = onOpenSuggestions,
+                        modifier = Modifier.onGloballyPositioned { coordinates ->
+                            // With the banner as the first item, add its scroll
+                            // offset back so the measured endpoint stays fixed
+                            // in content space while the header is moving.
+                            if (listState.firstVisibleItemIndex == 0) {
+                                searchTopInContentPx = coordinates.positionInRoot().y +
+                                    listState.firstVisibleItemScrollOffset
+                            }
+                        },
                     )
                 }
             }
@@ -530,9 +562,11 @@ private fun HomeSectionRail(
     section: HomeSection,
     onTrackClick: (Track) -> Unit,
     onSeeAll: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     SectionHeader(
         title = section.title,
+        modifier = modifier,
         subtitle = section.subtitle,
         onClick = onSeeAll,
     )
@@ -565,9 +599,10 @@ private fun profileInitial(account: InnerTubeAccount?): String {
 }
 
 /**
- * The colour the hero poster dissolves into, bled down into Home and no
- * further. It is pinned to the banner's foot and scrolls with it, so it reads
- * as light coming off the poster rather than as a wash pasted over the rails.
+ * The colour the hero poster dissolves into, bled through Home to the top of
+ * the search-suggestions section. It is pinned to the banner's foot and
+ * scrolls with it, so it reads as light coming off the poster rather than as a
+ * wash pasted over the rails.
  *
  * [wash] is the animated tone Home derived from the poster, which the banner
  * itself fades into at its foot: the two gradients meet on the same colour, so
@@ -577,6 +612,7 @@ private fun profileInitial(account: InnerTubeAccount?): String {
 private fun HeroBleed(
     wash: Color,
     listState: LazyListState,
+    bleedHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -596,7 +632,7 @@ private fun HeroBleed(
     Box(
         modifier
             .fillMaxWidth()
-            .height(HERO_BLEED_HEIGHT)
+            .height(bleedHeight)
             .offset { IntOffset(0, (bannerBottom - scrolled.value).roundToInt()) }
             .background(
                 Brush.verticalGradient(
@@ -609,7 +645,7 @@ private fun HeroBleed(
     )
 }
 
-/** How far the hero's colour reaches down the page. */
+/** Fallback depth until the search-suggestions section has been measured. */
 private val HERO_BLEED_HEIGHT = 168.dp
 
 /** A scroll distance that puts the band well past the top of the screen. */

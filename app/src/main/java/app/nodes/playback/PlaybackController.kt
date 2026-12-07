@@ -616,19 +616,24 @@ class PlaybackController @Inject constructor(
             // cannot be started.
             val before = _state.value
             val optimistic = track.id != before.current?.id
-            if (optimistic) {
+            val resolvingQuality = track.sourceId == SourceId.YOUTUBE_MUSIC
+            if (optimistic || resolvingQuality) {
                 _state.value = before.copy(
                     current = track,
-                    queue = playbackQueue.ifEmpty { listOf(track) },
-                    isPlaying = false,
+                    queue = if (optimistic) playbackQueue.ifEmpty { listOf(track) } else before.queue,
+                    isPlaying = if (optimistic) false else before.isPlaying,
                     isBuffering = true,
-                    positionMs = 0L,
-                    durationMs = track.durationMs,
+                    isResolvingAudioQuality = resolvingQuality,
+                    audioMimeType = null,
+                    audioBitrate = 0,
+                    embeddedVideoId = null,
+                    positionMs = if (optimistic) 0L else before.positionMs,
+                    durationMs = if (optimistic) track.durationMs else before.durationMs,
                     message = null,
                 )
             }
             fun fail(reason: String) {
-                _state.value = before.copy(message = reason)
+                _state.value = before.copy(message = reason, isResolvingAudioQuality = false)
             }
 
             // Resolving a stream is provider and network code. A failure there
@@ -756,6 +761,9 @@ class PlaybackController @Inject constructor(
                         embeddedVideoId = null,
                         isPlaying = true,
                         isBuffering = true,
+                        isResolvingAudioQuality = false,
+                        audioMimeType = handle.audioMimeType,
+                        audioBitrate = handle.audioBitrate,
                         positionMs = 0L,
                         durationMs = track.durationMs,
                         message = null,
@@ -780,6 +788,9 @@ class PlaybackController @Inject constructor(
                         embeddedVideoId = handle.videoId,
                         isPlaying = false,
                         isBuffering = false,
+                        isResolvingAudioQuality = false,
+                        audioMimeType = null,
+                        audioBitrate = 0,
                         positionMs = 0L,
                         durationMs = track.durationMs,
                         message = null,
@@ -1685,9 +1696,13 @@ class PlaybackController @Inject constructor(
             ?: queue.getOrNull(player.currentMediaItemIndex)
         if (track != null) queuePosition = positionOf(track, queue)
         _state.update { state ->
+            val trackChanged = track != null && track.id != state.current?.id
             state.copy(
                 current = track ?: state.current,
                 queue = queue.ifEmpty { state.queue },
+                isResolvingAudioQuality = if (trackChanged) false else state.isResolvingAudioQuality,
+                audioMimeType = if (trackChanged) null else state.audioMimeType,
+                audioBitrate = if (trackChanged) 0 else state.audioBitrate,
                 queueIndex = queuePosition,
                 isPlaying = player.isPlaying,
                 isBuffering = player.playbackState == Player.STATE_BUFFERING,

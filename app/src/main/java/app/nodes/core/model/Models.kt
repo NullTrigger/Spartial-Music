@@ -175,7 +175,13 @@ sealed interface AddToPlaylistResult {
 /** What the playback layer should do with a track. */
 sealed interface PlaybackHandle {
     /** Stream or play a URL through Media3/ExoPlayer. */
-    data class Stream(val url: String, val userAgent: String? = null) : PlaybackHandle
+    data class Stream(
+        val url: String,
+        val userAgent: String? = null,
+        /** Selected audio format metadata, when the source provides it. */
+        val audioMimeType: String? = null,
+        val audioBitrate: Int = 0,
+    ) : PlaybackHandle
 
     /**
      * Play through the official YouTube IFrame player. No stream URL is

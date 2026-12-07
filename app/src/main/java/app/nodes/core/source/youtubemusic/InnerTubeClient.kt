@@ -41,7 +41,13 @@ import javax.inject.Singleton
  * report carries the diagnosis without a log.
  */
 sealed interface InnerTubeStream {
-    data class Playable(val url: String, val client: String, val userAgent: String) : InnerTubeStream
+    data class Playable(
+        val url: String,
+        val client: String,
+        val userAgent: String,
+        val mimeType: String? = null,
+        val bitrate: Int = 0,
+    ) : InnerTubeStream
 
     data class Refused(val detail: String) : InnerTubeStream
 }
@@ -372,7 +378,13 @@ class InnerTubeClient @Inject constructor(
             val key = streamCacheKey(videoId, preferHighQuality)
             streamCache[key]?.takeIf { it.isFresh() }?.let { cached ->
                 if (reportToHistory) reportPlayback(cached.trackingUrl)
-                return@withContext InnerTubeStream.Playable(cached.url, cached.client, cached.userAgent)
+                return@withContext InnerTubeStream.Playable(
+                    cached.url,
+                    cached.client,
+                    cached.userAgent,
+                    cached.mimeType,
+                    cached.bitrate,
+                )
             }
 
             val notes = mutableListOf<String>()
@@ -415,9 +427,17 @@ class InnerTubeClient @Inject constructor(
                         userAgent = profile.userAgent,
                         mintedAt = System.currentTimeMillis(),
                         trackingUrl = pick.trackingUrl,
+                        mimeType = pick.mimeType,
+                        bitrate = pick.bitrate,
                     )
                     if (reportToHistory) reportPlayback(pick.trackingUrl)
-                    return@withContext InnerTubeStream.Playable(url, profile.name, profile.userAgent)
+                    return@withContext InnerTubeStream.Playable(
+                        url,
+                        profile.name,
+                        profile.userAgent,
+                        pick.mimeType,
+                        pick.bitrate,
+                    )
                 }
 
                 notes += "${profile.name}: stream rejected by the CDN"
@@ -505,6 +525,8 @@ class InnerTubeClient @Inject constructor(
         val userAgent: String,
         val mintedAt: Long,
         val trackingUrl: String?,
+        val mimeType: String?,
+        val bitrate: Int,
     ) {
         fun isFresh(): Boolean =
             System.currentTimeMillis() - mintedAt < STREAM_CACHE_TTL_MS

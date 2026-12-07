@@ -6,6 +6,9 @@
 <resources>
     <string name="app_name">Spartial Music</string>
     <string name="app_tagline">A quiet home for your music</string>
+    <string name="player_quality_upgrading">Upgrading quality</string>
+    <string name="player_quality_format">%1$s · %2$d kbps</string>
+    <string name="player_quality_bitrate">%1$d kbps</string>
 
     <!-- First-run wizard. -->
     <string name="onboarding_links_missing">No browser is available to open that link.</string>

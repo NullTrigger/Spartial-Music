@@ -452,7 +452,12 @@ class YouTubeMusicSource @Inject constructor(
 
         return when (outcome) {
             is InnerTubeStream.Playable -> SourceResult.Success(
-                PlaybackHandle.Stream(outcome.url, outcome.userAgent),
+                PlaybackHandle.Stream(
+                    url = outcome.url,
+                    userAgent = outcome.userAgent,
+                    audioMimeType = outcome.mimeType,
+                    audioBitrate = outcome.bitrate,
+                ),
             )
             is InnerTubeStream.Refused -> SourceResult.Success(
                 PlaybackHandle.Unavailable(

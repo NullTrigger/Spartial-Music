@@ -500,6 +500,9 @@ fun NowPlayingScreen(
                     when (activeMode) {
                         PlayerMode.CONTROLS -> ControlsMode(
                             track = track,
+                            isResolvingAudioQuality = playerState.isResolvingAudioQuality,
+                            audioMimeType = playerState.audioMimeType,
+                            audioBitrate = playerState.audioBitrate,
                             onOpenArtist = onOpenArtist,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -716,12 +719,18 @@ private fun PlayerTopBar(
 @Composable
 private fun ControlsMode(
     track: Track,
+    isResolvingAudioQuality: Boolean,
+    audioMimeType: String?,
+    audioBitrate: Int,
     onOpenArtist: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxWidth()) {
         TrackTitleBlock(
             track = track,
+            isResolvingAudioQuality = isResolvingAudioQuality,
+            audioMimeType = audioMimeType,
+            audioBitrate = audioBitrate,
             onOpenArtist = onOpenArtist,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -734,6 +743,9 @@ private fun ControlsMode(
 @Composable
 private fun TrackTitleBlock(
     track: Track,
+    isResolvingAudioQuality: Boolean,
+    audioMimeType: String?,
+    audioBitrate: Int,
     onOpenArtist: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -757,7 +769,7 @@ private fun TrackTitleBlock(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    if (reduceMotion) Modifier else Modifier.basicMarquee(velocity = (-30).dp),
+                    if (reduceMotion) Modifier else Modifier.basicMarquee(velocity = 30.dp),
                 ),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
@@ -787,7 +799,72 @@ private fun TrackTitleBlock(
                 }
             }
         }
+        StreamQualityStatus(
+            track = track,
+            isResolving = isResolvingAudioQuality,
+            animateDots = !reduceMotion,
+            mimeType = audioMimeType,
+            bitrate = audioBitrate,
+        )
     }
+}
+
+@Composable
+private fun StreamQualityStatus(
+    track: Track,
+    isResolving: Boolean,
+    animateDots: Boolean,
+    mimeType: String?,
+    bitrate: Int,
+) {
+    if (track.sourceId != SourceId.YOUTUBE_MUSIC) return
+
+    val codec = when {
+        mimeType?.contains("opus", ignoreCase = true) == true -> "Opus"
+        mimeType?.contains("mp4a", ignoreCase = true) == true ||
+            mimeType?.contains("audio/mp4", ignoreCase = true) == true -> "AAC"
+        mimeType?.contains("vorbis", ignoreCase = true) == true -> "Vorbis"
+        mimeType?.contains("flac", ignoreCase = true) == true -> "FLAC"
+        mimeType?.contains("mpeg", ignoreCase = true) == true -> "MP3"
+        mimeType?.contains("ac-3", ignoreCase = true) == true ||
+            mimeType?.contains("ec-3", ignoreCase = true) == true -> "Dolby"
+        mimeType?.contains("pcm", ignoreCase = true) == true -> "PCM"
+        else -> null
+    }
+    val quality = when {
+        codec != null && bitrate > 0 -> stringResource(
+            R.string.player_quality_format,
+            codec,
+            (bitrate / 1_000).coerceAtLeast(1),
+        )
+        codec != null -> codec
+        bitrate > 0 -> stringResource(R.string.player_quality_bitrate, (bitrate / 1_000).coerceAtLeast(1))
+        else -> null
+    }
+    if (!isResolving && quality == null) return
+
+    var dots by remember(track.id) { mutableStateOf(0) }
+    LaunchedEffect(track.id, isResolving, animateDots) {
+        dots = if (animateDots) 0 else 3
+        if (isResolving && animateDots) {
+            while (true) {
+                delay(350L)
+                dots = (dots + 1) % 4
+            }
+        }
+    }
+
+    Text(
+        text = if (isResolving) {
+            stringResource(R.string.player_quality_upgrading) + ".".repeat(dots)
+        } else {
+            quality.orEmpty()
+        },
+        style = MaterialTheme.typography.labelSmall,
+        color = SpartialWhite.copy(alpha = 0.68f),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
