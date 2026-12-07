@@ -610,6 +610,7 @@
     <string name="player_lyrics_refetch">Re-fetch lyrics</string>
     <string name="player_lyrics_provider_header">Try provider first for this song</string>
     <string name="player_lyrics_translate_to">Translate to %1$s</string>
+    <string name="player_lyrics_translation_language">Translation language</string>
     <string name="player_lyrics_show_original">Show original lyrics</string>
     <string name="player_lyrics_show_translated">Show translated lyrics</string>
     <string name="player_lyrics_translating">Translating…</string>

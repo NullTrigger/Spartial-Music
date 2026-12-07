@@ -174,6 +174,11 @@ import java.util.Locale
 
 private enum class PlayerMode { CONTROLS, LYRICS, QUEUE }
 
+private val TranslationLanguageTags = listOf(
+    "en", "ml", "hi", "ta", "te", "kn", "bn", "es", "fr", "de",
+    "it", "pt", "ru", "ja", "ko", "zh", "ar", "id", "th", "tr",
+)
+
 /**
  * How long the close waits before deciding that the pop never happened. It is
  * longer than the navigation's exit transition, so a normal pop is never
@@ -236,12 +241,18 @@ fun NowPlayingScreen(
     val animatedCover by viewModel.animatedCover.collectAsStateWithLifecycle()
     val animatedCoversEnabled by viewModel.animatedCoversEnabled.collectAsStateWithLifecycle()
     val track = playerState.current
-    val targetLanguage = LocalConfiguration.current.locales.get(0)?.toLanguageTag()
-        ?.takeIf { it != "und" }
-        ?: Locale.getDefault().toLanguageTag().takeIf { it != "und" }
+    val deviceLanguage = LocalConfiguration.current.locales.get(0)?.language
+        ?.takeIf { it.isNotBlank() && it != "und" }
+        ?: Locale.getDefault().language.takeIf { it.isNotBlank() && it != "und" }
         ?: "en"
+    var targetLanguage by rememberSaveable { mutableStateOf(deviceLanguage) }
     val targetLanguageName = remember(targetLanguage) {
         Locale.forLanguageTag(targetLanguage).getDisplayLanguage(Locale.getDefault())
+    }
+    val translationLanguageOptions = remember {
+        TranslationLanguageTags.map { language ->
+            language to Locale.forLanguageTag(language).getDisplayLanguage(Locale.getDefault())
+        }
     }
     val showTranslatedLyrics = showTranslatedLyricsState &&
         translatedLanguage?.substringBefore('-') == targetLanguage.substringBefore('-')
@@ -471,7 +482,10 @@ fun NowPlayingScreen(
                     onToggleTranslation = {
                         when {
                             showTranslatedLyrics -> viewModel.showOriginalLyrics()
-                            translatedLyrics != null -> viewModel.showTranslatedLyrics()
+                            // Only a translation in the picked language counts as
+                            // cached; a stale one from another language would make
+                            // this branch swallow the request and do nothing.
+                            translationCached -> viewModel.showTranslatedLyrics()
                             else -> viewModel.translateLyrics(targetLanguage)
                         }
                     },
@@ -480,6 +494,9 @@ fun NowPlayingScreen(
                     translationAvailable = lyrics.lines.isNotEmpty() && !lyricsLoading,
                     translationCached = translationCached,
                     translationTargetLanguage = targetLanguageName,
+                    translationLanguage = targetLanguage,
+                    translationLanguageOptions = translationLanguageOptions,
+                    onPickTranslationLanguage = { targetLanguage = it },
                     lyricProviders = lyricProviders,
                     activeProviderName = lyrics.provider,
                     onPickProvider = { viewModel.refreshLyrics(preferProvider = it) },
@@ -654,6 +671,9 @@ private fun PlayerTopBar(
     translationAvailable: Boolean = false,
     translationCached: Boolean = false,
     translationTargetLanguage: String = "",
+    translationLanguage: String = "en",
+    translationLanguageOptions: List<Pair<String, String>> = emptyList(),
+    onPickTranslationLanguage: ((String) -> Unit)? = null,
     lyricProviders: List<Pair<String, String>> = emptyList(),
     activeProviderName: String? = null,
     onPickProvider: ((String) -> Unit)? = null,
@@ -680,6 +700,7 @@ private fun PlayerTopBar(
             // source only re-orders this song's lookup; Settings still owns
             // the permanent order.
             var expanded by remember { mutableStateOf(false) }
+            var languageMenuExpanded by remember { mutableStateOf(false) }
             Box {
                 CircleIconButton(
                     icon = Icons.Rounded.MoreVert,
@@ -737,6 +758,37 @@ private fun PlayerTopBar(
                             },
                         )
                         HorizontalDivider()
+                        if (onPickTranslationLanguage != null) {
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(
+                                            text = stringResource(R.string.player_lyrics_translation_language),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = SpartialWhite,
+                                        )
+                                        Text(
+                                            text = translationTargetLanguage,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = SpartialGrey,
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Lyrics,
+                                        contentDescription = null,
+                                        tint = SpartialGrey,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                onClick = {
+                                    expanded = false
+                                    languageMenuExpanded = true
+                                },
+                            )
+                            HorizontalDivider()
+                        }
                     }
                     DropdownMenuItem(
                         text = {
@@ -786,6 +838,42 @@ private fun PlayerTopBar(
                             onClick = {
                                 expanded = false
                                 onPickProvider(id)
+                            },
+                        )
+                    }
+                }
+                DropdownMenu(
+                    expanded = languageMenuExpanded,
+                    onDismissRequest = { languageMenuExpanded = false },
+                ) {
+                    Text(
+                        text = stringResource(R.string.player_lyrics_translation_language),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = SpartialGrey,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    )
+                    translationLanguageOptions.forEach { (code, name) ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = SpartialWhite,
+                                )
+                            },
+                            leadingIcon = {
+                                if (code == translationLanguage) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = SpartialGrey,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            },
+                            onClick = {
+                                onPickTranslationLanguage?.invoke(code)
+                                languageMenuExpanded = false
                             },
                         )
                     }

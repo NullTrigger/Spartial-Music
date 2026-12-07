@@ -25,6 +25,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import javax.inject.Inject
 
 /**
@@ -310,13 +312,23 @@ class NowPlayingViewModel @Inject constructor(
         _translationError.value = false
         translationJob = viewModelScope.launch {
             try {
-                val translated = lyricsTranslation.translate(sourceLines, targetLanguage)
+                // One song can need several sequential requests (batches, then
+                // per-line retries), each with its own 12s call timeout, so the
+                // spinner could otherwise sit for minutes with no answer. The
+                // deadline turns that into a visible, retryable error.
+                val translated = withTimeout(TRANSLATION_TIMEOUT_MS) {
+                    lyricsTranslation.translate(sourceLines, targetLanguage)
+                }
                 if (requestGeneration == translationGeneration &&
                     current?.id == trackId && _lyrics.value.lines == sourceLines
                 ) {
                     _translatedLyrics.value = translated
                     _translatedLanguage.value = targetLanguage
                     _showTranslatedLyrics.value = true
+                }
+            } catch (_: TimeoutCancellationException) {
+                if (requestGeneration == translationGeneration && current?.id == trackId) {
+                    _translationError.value = true
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -371,5 +383,12 @@ class NowPlayingViewModel @Inject constructor(
          * feel slow.
          */
         const val LYRICS_START_DELAY_MS = 250L
+
+        /**
+         * Whole-song translation deadline. Each request already has its own
+         * 12s call timeout, but a long song makes several of them back to
+         * back; without this cap the "Translating…" row can outlast the song.
+         */
+        const val TRANSLATION_TIMEOUT_MS = 45_000L
     }
 }
