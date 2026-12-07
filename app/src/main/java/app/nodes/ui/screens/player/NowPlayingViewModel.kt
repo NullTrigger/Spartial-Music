@@ -306,6 +306,14 @@ class NowPlayingViewModel @Inject constructor(
         val sourceLines = _lyrics.value.lines
         if (sourceLines.isEmpty()) return
 
+        // A failed attempt for another language must not block re-showing a
+        // translation that is already in memory for this one.
+        if (hasTranslationFor(targetLanguage)) {
+            _showTranslatedLyrics.value = true
+            _translationError.value = false
+            return
+        }
+
         translationJob?.cancel()
         val requestGeneration = ++translationGeneration
         _translationLoading.value = true
@@ -325,6 +333,7 @@ class NowPlayingViewModel @Inject constructor(
                     _translatedLyrics.value = translated
                     _translatedLanguage.value = targetLanguage
                     _showTranslatedLyrics.value = true
+                    _translationError.value = false
                 }
             } catch (_: TimeoutCancellationException) {
                 if (requestGeneration == translationGeneration && current?.id == trackId) {
@@ -343,6 +352,23 @@ class NowPlayingViewModel @Inject constructor(
             }
         }
     }
+
+    /**
+     * Language was re-picked: drop a stale error from the previous target and,
+     * when this language is already translated, show it immediately so a failed
+     * attempt for Malayalam does not leave English looking broken.
+     */
+    fun onTranslationLanguagePicked(language: String) {
+        _translationError.value = false
+        if (hasTranslationFor(language)) {
+            _showTranslatedLyrics.value = true
+        }
+    }
+
+    private fun hasTranslationFor(language: String): Boolean =
+        _translatedLyrics.value != null &&
+            _translatedLanguage.value != null &&
+            _translatedLanguage.value!!.substringBefore('-') == language.substringBefore('-')
 
     /** Returns to the original lyrics without discarding the translated copy. */
     fun showOriginalLyrics() {

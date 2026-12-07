@@ -83,6 +83,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
@@ -496,7 +497,10 @@ fun NowPlayingScreen(
                     translationTargetLanguage = targetLanguageName,
                     translationLanguage = targetLanguage,
                     translationLanguageOptions = translationLanguageOptions,
-                    onPickTranslationLanguage = { targetLanguage = it },
+                    onPickTranslationLanguage = { code ->
+                        targetLanguage = code
+                        viewModel.onTranslationLanguagePicked(code)
+                    },
                     lyricProviders = lyricProviders,
                     activeProviderName = lyrics.provider,
                     onPickProvider = { viewModel.refreshLyrics(preferProvider = it) },
@@ -566,6 +570,7 @@ fun NowPlayingScreen(
                             follow = followLyrics,
                             onFollowChanged = { followLyrics = it },
                             onRetry = viewModel::refreshLyrics,
+                            onRetryTranslation = { viewModel.translateLyrics(targetLanguage) },
                             modifier = Modifier.fillMaxSize(),
                         )
 
@@ -1053,6 +1058,7 @@ private fun LyricsMode(
     follow: Boolean,
     onFollowChanged: (Boolean) -> Unit,
     onRetry: () -> Unit,
+    onRetryTranslation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (loading) {
@@ -1116,12 +1122,20 @@ private fun LyricsMode(
             }
             if (translationError) {
                 item(key = "lyrics-translation-error") {
-                    Text(
-                        text = stringResource(R.string.player_lyrics_translation_error),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.player_lyrics_translation_error),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        TextButton(onClick = onRetryTranslation) {
+                            Text(
+                                text = stringResource(R.string.player_lyrics_retry),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
                 }
             }
             itemsIndexed(

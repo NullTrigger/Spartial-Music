@@ -12,6 +12,8 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -51,7 +53,7 @@ class LyricsTranslation @Inject constructor(
         val translatedByIndex = mutableMapOf<Int, String>()
         val batches = buildBatches(lines)
         for (batch in batches) {
-            val response = request(batch.text, target)
+            val response = requestWithRetry(batch.text, target)
             val chunks = response.split(LINE_DELIMITER)
             if (chunks.size == batch.indices.size && chunks.none(String::isBlank)) {
                 batch.indices.forEachIndexed { index, lineIndex ->
@@ -62,7 +64,8 @@ class LyricsTranslation @Inject constructor(
                 // Retry those lines separately rather than risk shifting lyrics
                 // against the wrong playback timestamps.
                 batch.indices.forEach { lineIndex ->
-                    translatedByIndex[lineIndex] = request(lines[lineIndex].text.trim(), target).trim()
+                    translatedByIndex[lineIndex] =
+                        requestWithRetry(lines[lineIndex].text.trim(), target).trim()
                 }
             }
         }
@@ -73,6 +76,28 @@ class LyricsTranslation @Inject constructor(
             while (cache.size > CACHE_SIZE) cache.entries.iterator().run { next(); remove() }
         }
         return result
+    }
+
+    /**
+     * The unofficial gtx endpoint answers the first call and then often 429s
+     * or drops the connection for a short window. A couple of spaced retries
+     * turn that into a success instead of a user-visible "check your network".
+     */
+    private suspend fun requestWithRetry(text: String, targetLanguage: String): String {
+        var lastError: Exception? = null
+        for (attempt in 0 until REQUEST_ATTEMPTS) {
+            try {
+                return request(text, targetLanguage)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                lastError = error
+                if (attempt < REQUEST_ATTEMPTS - 1) {
+                    delay(RETRY_DELAY_MS * (attempt + 1))
+                }
+            }
+        }
+        throw lastError ?: IOException("Translation request failed")
     }
 
     private suspend fun request(text: String, targetLanguage: String): String =
@@ -187,6 +212,8 @@ class LyricsTranslation @Inject constructor(
         private const val TRANSLATE_URL = "https://translate.googleapis.com/translate_a/single"
         private const val MAX_QUERY_CHARS = 1_800
         private const val REQUEST_TIMEOUT_SECONDS = 12L
+        private const val REQUEST_ATTEMPTS = 3
+        private const val RETRY_DELAY_MS = 750L
         private const val CACHE_SIZE = 32
         private const val LINE_DELIMITER = "\uE000"
         private const val USER_AGENT = "Spartial Music/1.0 (Android)"

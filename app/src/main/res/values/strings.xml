@@ -617,7 +617,7 @@
     <string name="player_lyrics_translation_detail">Lyrics are sent to Google for translation.</string>
     <string name="player_lyrics_translation_original_detail">Return to the source lyrics.</string>
     <string name="player_lyrics_translation_cached_detail">Use the translation already fetched.</string>
-    <string name="player_lyrics_translation_error">Translation failed. Check your connection and try again.</string>
+    <string name="player_lyrics_translation_error">Translation failed. Try again in a moment.</string>
     <string name="player_lyrics_translation_credit">Translated by Google. Line timing follows the original.</string>
     <string name="player_lyrics_empty_title">No lyrics yet</string>
     <string name="player_lyrics_empty_body">Synced lyrics will appear here when a source has them.</string>
