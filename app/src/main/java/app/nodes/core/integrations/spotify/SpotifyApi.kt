@@ -260,7 +260,7 @@ class SpotifyApi @Inject constructor(
         variables: JsonObject,
     ): JsonObject = withContext(Dispatchers.IO) {
         var token = bearer()
-        var clientToken = clientToken()
+        var clientTokenHeader = clientToken()
         var attemptedHash = hash
         var retriedAuth = false
         var retriedHash = false
@@ -285,7 +285,7 @@ class SpotifyApi @Inject constructor(
                 .header("Origin", "https://open.spotify.com")
                 .header("Referer", "https://open.spotify.com/")
                 .header("User-Agent", USER_AGENT)
-                .apply { clientToken?.let { header("Client-Token", it) } }
+                .apply { clientTokenHeader?.let { header("Client-Token", it) } }
                 .build()
 
             val response = try {
@@ -301,7 +301,7 @@ class SpotifyApi @Inject constructor(
                 retriedAuth = true
                 clearTokenCache()
                 token = bearer()
-                clientToken = clientToken()
+                clientTokenHeader = clientToken()
                 continue
             }
             if (response.status !in 200..299) {
