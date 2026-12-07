@@ -35,6 +35,23 @@ import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 
+/** An explicit provider lookup followed by the normal fallback order. */
+internal data class LyricsLookupPlan(
+    val selectedProvider: LyricsProvider?,
+    val fallbackProviders: List<LyricsProvider>,
+)
+
+/** Keeps the manual selection ahead of the remaining enabled sources. */
+internal fun planLyricsLookup(
+    providers: List<LyricsProvider>,
+    selectedProviderId: String?,
+): LyricsLookupPlan {
+    if (selectedProviderId == null) return LyricsLookupPlan(null, providers)
+    val selected = providers.firstOrNull { it.id == selectedProviderId }
+        ?: return LyricsLookupPlan(null, providers)
+    return LyricsLookupPlan(selected, providers.filterNot { it.id == selectedProviderId })
+}
+
 /** What the player gets back for a track. Empty [lines] means "nothing found". */
 data class LyricsResult(
     val lines: List<LyricLine> = emptyList(),
@@ -79,7 +96,7 @@ class LyricsRepository @Inject constructor(
     ): LyricsResult {
         val key = cacheKey(track)
 
-        if (!refresh) {
+        if (!refresh && preferProvider == null) {
             memory[key]?.let { return it.toResult(fromCache = true) }
             val cached = try {
                 readCache(key)
@@ -122,8 +139,13 @@ class LyricsRepository @Inject constructor(
             AppLogger.w("Lyrics", "Lookup failed for ${track.id}", error)
             Resolved()
         }
-        memory[key] = resolved
-        writeCache(key, resolved)
+        // A provider picked from the player's menu is a one-off lookup. Do not
+        // replace the song's ordinary cache with a provider-specific answer or
+        // a miss; the next normal lookup should still use the configured order.
+        if (preferProvider == null) {
+            memory[key] = resolved
+            writeCache(key, resolved)
+        }
         return resolved.toResult()
     }
 
@@ -161,13 +183,19 @@ class LyricsRepository @Inject constructor(
         val prefs = settings.current()
         // "Change provider" asks one source first for this song; the rest of
         // the order stays as arranged, so a miss still walks the list.
-        val ordered = orderedProviders(prefs).let { list ->
-            if (preferProvider == null) {
-                list
-            } else {
-                list.sortedByDescending { it.id == preferProvider }
-            }
+        val configured = orderedProviders(prefs)
+        val plan = planLyricsLookup(configured, preferProvider)
+        plan.selectedProvider?.let { selected ->
+            // Try the selected source on its own first. It must win when it
+            // returns usable lyrics; a concurrent provider must not silently
+            // replace the listener's choice. If it misses, continue with the
+            // other enabled providers as a fallback.
+            val preferred = withTimeoutOrNull(PER_PROVIDER_TIMEOUT_MS) {
+                safeFetch(selected, query)
+            }?.let { evaluate(selected, it, query) }
+            if (preferred != null) return preferred
         }
+        val ordered = plan.fallbackProviders
         if (ordered.isEmpty()) return Resolved()
 
         // A plain answer is only usable when nothing in the order can time
