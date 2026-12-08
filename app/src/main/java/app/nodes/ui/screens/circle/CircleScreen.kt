@@ -87,16 +87,30 @@ fun CircleScreen(
     viewModel: CircleViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // One-time messages (e.g. "Play a song first") land in a snackbar.
+    // One-time messages (e.g. "Play a song first") land in a snackbar. The
+    // event carries a string resource id; resolve it in composition with
+    // stringResource so a configuration change (e.g. a locale switch) can
+    // never leave a stale string queued.
+    var pendingMessages by remember { mutableStateOf<List<Pair<Int, Int>>>(emptyList()) }
+    var nextMessageId by remember { mutableIntStateOf(0) }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                is CircleEvent.Message ->
-                    snackbarHostState.showSnackbar(context.getString(event.messageRes))
+                is CircleEvent.Message -> {
+                    nextMessageId += 1
+                    pendingMessages = pendingMessages + (nextMessageId to event.messageRes)
+                }
             }
+        }
+    }
+    val pendingMessage = pendingMessages.firstOrNull()
+    val messageText = pendingMessage?.let { stringResource(it.second) }
+    LaunchedEffect(pendingMessage?.first, messageText) {
+        if (pendingMessage != null && messageText != null) {
+            snackbarHostState.showSnackbar(messageText)
+            pendingMessages = pendingMessages.drop(1)
         }
     }
 

@@ -1107,9 +1107,17 @@ private fun LyricsMode(
     }
 
     val listState = rememberLazyListState()
-    val activeIndex = result.lines.indexOfLast {
-        it.timeMs <= positionMs.coerceAtLeast(0L)
-    }.coerceIn(0, result.lines.lastIndex)
+    // Only synced lyrics drive a highlight and follow-scroll. Plain lyrics get
+    // placeholder timings (one line per second from zero), so following them
+    // would flash the entire song in the first seconds, ahead of the audio.
+    val timed = result.synced
+    val activeIndex = if (timed) {
+        result.lines.indexOfLast {
+            it.timeMs <= positionMs.coerceAtLeast(0L)
+        }
+    } else {
+        -1
+    }
     val dragging by listState.interactionSource.collectIsDraggedAsState()
 
     // The status rows sit above the lines, so following the song has to count
@@ -1121,8 +1129,8 @@ private fun LyricsMode(
     LaunchedEffect(dragging) {
         if (dragging) onFollowChanged(false)
     }
-    LaunchedEffect(autoScroll, follow, activeIndex, result.lines.size, rowsAboveLyrics) {
-        if (!autoScroll || !follow) return@LaunchedEffect
+    LaunchedEffect(autoScroll, follow, activeIndex, timed, result.lines.size, rowsAboveLyrics) {
+        if (!timed || activeIndex < 0 || !autoScroll || !follow) return@LaunchedEffect
         val viewport = listState.layoutInfo.viewportSize.height
         val offset = if (viewport > 0) -(viewport / 6) else 0
         try {
@@ -1209,8 +1217,9 @@ private fun LyricsMode(
             ) { index, line ->
                 LyricLineView(
                     line = line,
-                    active = index == activeIndex,
-                    distance = index - activeIndex,
+                    active = timed && index == activeIndex,
+                    distance = if (timed) index - activeIndex else 0,
+                    static = !timed || activeIndex < 0,
                 )
             }
             // Credit: where the lyrics came from is always shown, never a
@@ -1242,7 +1251,7 @@ private fun LyricsMode(
         }
 
         AnimatedVisibility(
-            visible = autoScroll && !follow,
+            visible = timed && activeIndex >= 0 && autoScroll && !follow,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 10.dp),
@@ -1272,17 +1281,21 @@ private fun LyricsMode(
  * is what keeps the effect readable on Android 8–11.
  */
 @Composable
-private fun LyricLineView(line: LyricLine, active: Boolean, distance: Int) {
-    val upcoming = distance > 0
-    val alpha = when {
-        active -> 1f
-        distance < 0 -> 0.30f
-        distance == 1 -> 0.62f
-        distance == 2 -> 0.46f
-        distance == 3 -> 0.33f
-        distance == 4 -> 0.23f
-        distance == 5 -> 0.16f
-        else -> 0.10f
+private fun LyricLineView(line: LyricLine, active: Boolean, distance: Int, static: Boolean = false) {
+    val upcoming = !static && distance > 0
+    val alpha = if (static) {
+        1f
+    } else {
+        when {
+            active -> 1f
+            distance < 0 -> 0.30f
+            distance == 1 -> 0.62f
+            distance == 2 -> 0.46f
+            distance == 3 -> 0.33f
+            distance == 4 -> 0.23f
+            distance == 5 -> 0.16f
+            else -> 0.10f
+        }
     }
     val blurDp = if (upcoming) (distance * 2.4f).coerceAtMost(11f) else 0f
     Text(

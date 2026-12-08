@@ -248,6 +248,12 @@ fun SpotifyLibraryRail(viewModel: SpotifyRailViewModel = hiltViewModel()) {
     if (!state.enabled && !state.loading) return
     // An imported playlist already has a local copy, so its import row is gone.
     val pending = state.pendingPlaylists
+    // Once every Spotify playlist has a local copy the whole section goes away:
+    // no heading and no "all imported" note, because there is nothing left to
+    // do here.
+    val allPlaylistsImported = !state.loading && state.connected &&
+        state.playlists.isNotEmpty() && pending.isEmpty() && state.importedIds.isNotEmpty()
+    if (allPlaylistsImported) return
     Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
         Text(
             stringResource(R.string.library_spotify_section),
@@ -298,19 +304,6 @@ fun SpotifyLibraryRail(viewModel: SpotifyRailViewModel = hiltViewModel()) {
         } else if (!state.loading && state.playlists.isEmpty() && state.connected) {
             Text(
                 stringResource(R.string.library_spotify_empty),
-                color = SpartialGrey,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        } else if (
-            !state.loading &&
-            state.connected &&
-            pending.isEmpty() &&
-            state.importedIds.isNotEmpty()
-        ) {
-            // Every playlist already has a local copy; the heading stays so the
-            // section does not silently vanish.
-            Text(
-                stringResource(R.string.library_spotify_all_imported),
                 color = SpartialGrey,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
