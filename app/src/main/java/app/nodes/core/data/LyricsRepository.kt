@@ -41,13 +41,23 @@ internal data class LyricsLookupPlan(
     val fallbackProviders: List<LyricsProvider>,
 )
 
-/** Keeps the manual selection ahead of the remaining enabled sources. */
+/**
+ * Keeps the manual selection ahead of the remaining enabled sources.
+ *
+ * [knownProviders] is every registered source, which is wider than
+ * [providers]: a pick made from the player's menu has to be honoured even when
+ * Settings has switched that source off since. Answering such a pick with the
+ * ordinary order instead is exactly what makes the tap look ignored - the
+ * lyrics come back identical and nothing explains why.
+ */
 internal fun planLyricsLookup(
     providers: List<LyricsProvider>,
     selectedProviderId: String?,
+    knownProviders: List<LyricsProvider> = providers,
 ): LyricsLookupPlan {
     if (selectedProviderId == null) return LyricsLookupPlan(null, providers)
     val selected = providers.firstOrNull { it.id == selectedProviderId }
+        ?: knownProviders.firstOrNull { it.id == selectedProviderId }
         ?: return LyricsLookupPlan(null, providers)
     return LyricsLookupPlan(selected, providers.filterNot { it.id == selectedProviderId })
 }
@@ -59,6 +69,16 @@ data class LyricsResult(
     val provider: String? = null,
     val synced: Boolean = false,
     val fromCache: Boolean = false,
+    /** The source the listener named in the lyrics menu, when this was a manual pick. */
+    val requestedProviderId: String? = null,
+    /** That source's name, for the one line the player shows when it misses. */
+    val requestedProviderName: String? = null,
+    /**
+     * True when that pick did not answer - it timed out, had no verified match
+     * or nothing parsed - so [lines] came from the ordinary order instead. The
+     * player says so, because the alternative is a refresh that looks ignored.
+     */
+    val requestedProviderMissed: Boolean = false,
 )
 
 /**
@@ -145,8 +165,14 @@ class LyricsRepository @Inject constructor(
         if (preferProvider == null) {
             memory[key] = resolved
             writeCache(key, resolved)
+            return resolved.toResult()
         }
-        return resolved.toResult()
+        return resolved.toResult().copy(
+            requestedProviderId = preferProvider,
+            requestedProviderName = providers.firstOrNull { it.id == preferProvider }?.displayName
+                ?: preferProvider,
+            requestedProviderMissed = resolved.providerId != preferProvider,
+        )
     }
 
     /**
@@ -184,13 +210,16 @@ class LyricsRepository @Inject constructor(
         // "Change provider" asks one source first for this song; the rest of
         // the order stays as arranged, so a miss still walks the list.
         val configured = orderedProviders(prefs)
-        val plan = planLyricsLookup(configured, preferProvider)
+        // Every registered source is passed along, so a pick is still asked
+        // when Settings has switched it off since the menu was drawn; only the
+        // fallback order is filtered.
+        val plan = planLyricsLookup(configured, preferProvider, providers.toList())
         plan.selectedProvider?.let { selected ->
             // Try the selected source on its own first. It must win when it
             // returns usable lyrics; a concurrent provider must not silently
             // replace the listener's choice. If it misses, continue with the
             // other enabled providers as a fallback.
-            val preferred = withTimeoutOrNull(PER_PROVIDER_TIMEOUT_MS) {
+            val preferred = withTimeoutOrNull(PREFERRED_PROVIDER_TIMEOUT_MS) {
                 safeFetch(selected, query)
             }?.let { evaluate(selected, it, query) }
             if (preferred != null) return preferred
@@ -529,6 +558,16 @@ class LyricsRepository @Inject constructor(
          * the whole lookup. Two tiers fit inside [TOTAL_TIMEOUT_MS].
          */
         private const val PER_PROVIDER_TIMEOUT_MS = 3_500L
+
+        /**
+         * The budget for a source the listener named in the lyrics menu.
+         *
+         * Longer than [PER_PROVIDER_TIMEOUT_MS] on purpose: nobody is waiting
+         * on that source by accident, so a slow CDN is given the chance to
+         * answer instead of being called a miss a moment early and quietly
+         * replaced by the ordinary order.
+         */
+        private const val PREFERRED_PROVIDER_TIMEOUT_MS = 8_000L
 
         /**
          * How many of the user's providers are raced first.

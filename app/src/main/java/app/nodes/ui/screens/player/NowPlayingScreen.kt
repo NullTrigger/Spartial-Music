@@ -267,8 +267,11 @@ fun NowPlayingScreen(
     var showTrackOptions by remember { mutableStateOf(false) }
     var lyricProviders by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
 
-    LaunchedEffect(Unit) {
-        lyricProviders = viewModel.providerOptions()
+    // Re-read every time the lyrics panel opens: Settings can switch a source
+    // off or reorder them between two visits, and a menu offering a source the
+    // lookup no longer enables is one way a pick ends up changing nothing.
+    LaunchedEffect(mode == PlayerMode.LYRICS) {
+        if (mode == PlayerMode.LYRICS) lyricProviders = viewModel.providerOptions()
     }
 
     LaunchedEffect(track?.id) {
@@ -502,6 +505,8 @@ fun NowPlayingScreen(
                         viewModel.onTranslationLanguagePicked(code)
                     },
                     lyricProviders = lyricProviders,
+                    // The tick follows the source actually shown; a pick that
+                    // missed says so above the lines instead.
                     activeProviderName = lyrics.provider,
                     onPickProvider = { viewModel.refreshLyrics(preferProvider = it) },
                 )
@@ -571,6 +576,9 @@ fun NowPlayingScreen(
                             onFollowChanged = { followLyrics = it },
                             onRetry = viewModel::refreshLyrics,
                             onRetryTranslation = { viewModel.translateLyrics(targetLanguage) },
+                            onRetryProvider = { provider ->
+                                viewModel.refreshLyrics(preferProvider = provider)
+                            },
                             modifier = Modifier.fillMaxSize(),
                         )
 
@@ -1059,18 +1067,34 @@ private fun LyricsMode(
     onFollowChanged: (Boolean) -> Unit,
     onRetry: () -> Unit,
     onRetryTranslation: () -> Unit,
+    onRetryProvider: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (loading) {
         LoadingRows(modifier)
         return
     }
+    // A pick from the lyrics menu that came back empty is said out loud.
+    // Otherwise the screen fills with another source's lyrics - or with none -
+    // and the tap reads as ignored, which is the whole complaint.
+    val missedProviderId = result.requestedProviderId?.takeIf { result.requestedProviderMissed }
+    val missedProviderName = missedProviderId?.let { result.requestedProviderName ?: it }
+
     if (result.lines.isEmpty()) {
+        // Retrying has to ask that source again rather than clear every cache.
         EmptyState(
             title = stringResource(R.string.player_lyrics_empty_title),
             description = stringResource(R.string.player_lyrics_empty_body),
-            actionLabel = stringResource(R.string.player_lyrics_retry),
-            onAction = onRetry,
+            actionLabel = if (missedProviderName != null) {
+                stringResource(R.string.player_lyrics_provider_retry, missedProviderName)
+            } else {
+                stringResource(R.string.player_lyrics_retry)
+            },
+            onAction = if (missedProviderId != null) {
+                { onRetryProvider(missedProviderId) }
+            } else {
+                onRetry
+            },
             modifier = modifier,
         )
         return
@@ -1082,15 +1106,21 @@ private fun LyricsMode(
     }.coerceIn(0, result.lines.lastIndex)
     val dragging by listState.interactionSource.collectIsDraggedAsState()
 
+    // The status rows sit above the lines, so following the song has to count
+    // them: an index taken from result.lines alone lands that many lines early.
+    val rowsAboveLyrics = (if (translationLoading) 1 else 0) +
+        (if (translationError) 1 else 0) +
+        (if (missedProviderName != null) 1 else 0)
+
     LaunchedEffect(dragging) {
         if (dragging) onFollowChanged(false)
     }
-    LaunchedEffect(autoScroll, follow, activeIndex, result.lines.size) {
+    LaunchedEffect(autoScroll, follow, activeIndex, result.lines.size, rowsAboveLyrics) {
         if (!autoScroll || !follow) return@LaunchedEffect
         val viewport = listState.layoutInfo.viewportSize.height
         val offset = if (viewport > 0) -(viewport / 6) else 0
         try {
-            listState.animateScrollToItem(activeIndex, offset)
+            listState.animateScrollToItem(activeIndex + rowsAboveLyrics, offset)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -1132,6 +1162,35 @@ private fun LyricsMode(
                         TextButton(onClick = onRetryTranslation) {
                             Text(
                                 text = stringResource(R.string.player_lyrics_retry),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
+                }
+            }
+            // A named pick that came back empty is said out loud: otherwise
+            // the screen fills with another source's lyrics and the pick reads
+            // as ignored. The button asks the same source again.
+            if (missedProviderName != null) {
+                item(key = "lyrics-provider-miss") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(
+                                R.string.player_lyrics_provider_missed,
+                                missedProviderName,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SpartialGrey,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        TextButton(
+                            onClick = { missedProviderId?.let(onRetryProvider) },
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.player_lyrics_provider_retry,
+                                    missedProviderName,
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                             )
                         }

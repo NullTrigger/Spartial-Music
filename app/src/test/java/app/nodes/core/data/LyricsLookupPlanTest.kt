@@ -47,6 +47,23 @@ class LyricsLookupPlanTest {
         assertEquals(providers, plan.fallbackProviders)
     }
 
+    @Test
+    fun `pick disabled in settings is still asked first`() {
+        // Settings can switch a source off while the player's menu is already
+        // drawn; the tap still names it, so it has to be asked rather than
+        // quietly answered with the ordinary order.
+        val providers = listOf(lrclib, captions)
+
+        val plan = planLyricsLookup(
+            providers,
+            "lyrics_plus",
+            knownProviders = providers + lyricsPlus,
+        )
+
+        assertEquals(lyricsPlus, plan.selectedProvider)
+        assertEquals(providers, plan.fallbackProviders)
+    }
+
     private data class StubProvider(override val id: String) : LyricsProvider {
         override val displayName: String = id
         override suspend fun fetch(query: LyricsQuery): LyricsPayload = LyricsPayload.NotFound

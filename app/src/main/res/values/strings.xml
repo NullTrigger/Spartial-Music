@@ -609,6 +609,8 @@
     <string name="player_lyrics_options">Lyrics options</string>
     <string name="player_lyrics_refetch">Re-fetch lyrics</string>
     <string name="player_lyrics_provider_header">Try provider first for this song</string>
+    <string name="player_lyrics_provider_missed">%1$s had nothing for this song. These lyrics come from another source.</string>
+    <string name="player_lyrics_provider_retry">Ask %1$s again</string>
     <string name="player_lyrics_translate_to">Translate to %1$s</string>
     <string name="player_lyrics_translation_language">Translation language</string>
     <string name="player_lyrics_show_original">Show original lyrics</string>
