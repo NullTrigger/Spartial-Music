@@ -99,11 +99,13 @@ projects in this space, credited here:
 | [Haze](https://github.com/chrisbanes/haze) | Apache-2.0 | The real backdrop blur behind the floating bar and mini player on API 31+ |
 | [Phosphor Icons](https://github.com/phosphor-icons/core) | MIT | The navigation bar's glyphs at fill and regular weight, converted to vector drawables in `res/drawable/ic_nav_*.xml` |
 | [Wolframe-spotify-canvas](https://github.com/squeeeezy/Wolframe-spotify-canvas) | MIT | Pathfinder Canvas request shape, persisted-query pattern and client-token exchange used as protocol research; independently implemented in Kotlin |
-| [BeatWave](https://github.com/vortexapps67/BeatWave) | GPL-3.0 | The Spotify web-session sign-in in `core/integrations/spotify/SpotifyApi.kt` and `ui/screens/settings/IntegrationLoginDialog.kt` follows its WebView login and `sp_dc` token flow; reimplemented here, no code copied |
+| [BeatWave](https://github.com/vortexapps67/BeatWave) | GPL-3.0 | The Spotify web-session sign-in in `core/integrations/spotify/SpotifyTokenHarvest.kt` and `ui/screens/settings/IntegrationLoginActivity.kt` follows its WebView login and `sp_dc` token flow; reimplemented here, no code copied |
+| [BitChord](https://github.com/kushagrasinghx/BitChord) | GPL-3.0 | The Spotify web-player read path in `core/integrations/spotify/SpotifyApi.kt` (Pathfinder persisted queries, client-token exchange, playlist page shape) and the `/api/token` WebView harvest in `SpotifyTokenHarvest.kt`; ported and adapted to this app's Hilt and coroutine structure |
 
-Spartial Music talks to three more services through their own documented HTTP
-APIs, none of which are redistributed: the Last.fm scrobbling API
-(`ws.audioscrobbler.com`), the Spotify Web API and accounts service, and
+Spartial Music talks to three more services through their own HTTP APIs, none of
+which are redistributed: the Last.fm scrobbling API
+(`ws.audioscrobbler.com`), Spotify's web-player services
+(`api-partner.spotify.com`, `clienttoken.spotify.com` and the Canvas CDN), and
 Discord's OAuth and gateway. Their terms still apply to your use of them; see
 [SPOTIFY.md](SPOTIFY.md) and [PRIVACY.md](PRIVACY.md).
 

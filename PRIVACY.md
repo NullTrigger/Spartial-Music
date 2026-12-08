@@ -179,13 +179,15 @@ own from Settings → Integrations. Disconnecting deletes the stored credential.
   song on YouTube Music with a search that sends the track title and artist to
   the YouTube endpoints the app already uses. Unmatched tracks keep an "Open in
   Spotify" link. If you enable Animated covers, the current track title and
-  artist are also sent to Spotify's `/v1/search` for Canvas matching.
+  artist are also sent to Spotify, through its web player's Pathfinder search,
+  for Canvas matching.
 - **Spotify Canvas** (optional, unofficial). Canvas is the looping video
   Spotify's own player shows and has no public API. With Animated covers on and
   a connected account, the app uses the same encrypted Spotify web session to
   mint a short-lived token and makes an unofficial Pathfinder request only
   after a conservative title, artist, album and duration match. The `sp_dc`
-  cookie is sent only to Spotify's web-token endpoint, never to the Canvas CDN;
+  cookie is sent only to Spotify's own web pages when the token is minted, never
+  to the Canvas CDN;
   Spotify access/client tokens go only to Spotify endpoints. A successful
   lookup streams the video from Spotify's HTTPS `*.scdn.co` host directly to
   the device for playback; the app does not save or proxy it. Animated covers

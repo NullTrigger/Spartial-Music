@@ -23,15 +23,22 @@ off.
 
 - Sign-in: Spotify's own login page, shown inside the app. The app keeps only
   the `sp_dc` session cookie that page sets, in `EncryptedSharedPreferences`, and
-  exchanges it for the short-lived token the web player mints for itself
-  (`open.spotify.com/get_access_token`). No Spotify app, Client ID or secret is
-  registered or shipped, so no developer-account allow-list is involved. The
-  flow is modelled on [BeatWave](https://github.com/vortexapps67/BeatWave)
-  (GPL-3.0), credited in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-- Read: `/v1/me`, `/v1/me/playlists`, `/v1/playlists/{id}/items` for account and
-  playlist metadata. When Canvas is enabled, `/v1/search` receives the current
-  track title and artist; a confident match may trigger the unofficial
-  Pathfinder Canvas lookup described below.
+  exchanges it for the short-lived token the web player mints for itself. No
+  Spotify app, Client ID or secret is registered or shipped, so no
+  developer-account allow-list is involved. The flow is modelled on
+  [BitChord](https://github.com/kushagrasinghx/BitChord) (GPL-3.0), credited in
+  [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+- Token: the cookie is applied to an offscreen `WebView` that loads
+  `open.spotify.com`, and the `/api/token` reply the player's own bundle fetches
+  is read off the page. Anonymous tokens are ignored, because they cannot read a
+  library. This replaced the old `get_access_token` endpoint, which Spotify put
+  behind a TOTP check only its web player can compute.
+- Read: the web player's own **Pathfinder GraphQL** endpoint
+  (`api-partner.spotify.com/pathfinder/v2/query`) for the account name,
+  playlists, playlist tracks and the Canvas lookup, paired with a client token
+  from `clienttoken.spotify.com` - these queries answer 429 without one. The
+  documented `api.spotify.com/v1` endpoints are not called at all: they refuse a
+  cookie-minted token with 429 since Spotify's December 2025 restrictions.
 - Write: nothing.
 - Playback: Spotify gives no audio to third-party apps, so each track is matched
   to YouTube Music by title, artist and duration and played there. A track that
@@ -57,8 +64,9 @@ The implementation is in `core/cover/SpotifyCanvasCoverProvider.kt`,
    cookie is kept, encrypted; the manual paste route remains available if the
    WebView cannot render. The app exchanges the cookie with Spotify's web-player
    token endpoint. It never sees or stores the Spotify password.
-2. With **Animated covers** enabled, the app sends the track title and artist to
-   Spotify's `/v1/search` endpoint. A conservative matcher requires an exact
+2. With **Animated covers** enabled, the app runs Spotify's own track search
+   through Pathfinder and sends only the current track title and artist. A
+   conservative matcher requires an exact
    normalized title and primary-artist match, uses album and duration as
    confidence checks, and rejects ambiguous candidates. A mismatch or uncertain
    result leaves the static artwork in place.
