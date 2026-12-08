@@ -11,7 +11,6 @@ object Routes {
     const val HOME = "home"
     const val TRENDING = "trending"
     const val NEW_RELEASES = "new-releases"
-    const val REEL = "reel"
     const val CIRCLE = "circle"
     const val CIRCLE_PROFILE = "circle/profile"
     const val SUGGESTIONS = "suggestions"

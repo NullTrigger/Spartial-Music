@@ -1330,8 +1330,8 @@ class PlaybackController @Inject constructor(
 
     /**
      * The provider's radio answer for [track]: its own "up next" list. Shared
-     * by the queue, the Reel feed and the similar list, so every place the
-     * player grows uses the same mechanism. A source that cannot answer, or a
+     * by the queue and the similar list, so every place the player grows uses
+     * the same mechanism. A source that cannot answer, or a
      * dead network, is an empty list - never an exception for the caller.
      */
     suspend fun radioSuggestions(track: Track, limit: Int): List<Track> = runCatching {

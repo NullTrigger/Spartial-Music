@@ -69,7 +69,6 @@ import app.nodes.ui.screens.playlist.PlaylistPickerDialog
 import app.nodes.ui.screens.playlist.PlaylistPickerViewModel
 import app.nodes.ui.screens.player.PlayerViewModel
 import app.nodes.ui.screens.playlist.PlaylistDetailScreen
-import app.nodes.ui.screens.reel.ReelScreen
 import app.nodes.ui.screens.search.SearchScreen
 import app.nodes.ui.screens.sessions.SessionsScreen
 import app.nodes.ui.screens.settings.AboutSettingsScreen
@@ -106,12 +105,11 @@ fun SpartialApp(startOnboarding: Boolean = false) {
     val showBar = route != null && route != Routes.PLAYER && route != Routes.LOGIN &&
         route != Routes.CIRCLE_PROFILE && !inOnboarding
     // The full player owns the screen; every other destination keeps playback
-    // one tap away in the mini player. The Reel is the other exception: it is
-    // the player, full-bleed, so a capsule over it would only cover the art.
-    // The wizard has nothing playing yet, so it stays clear too. Circle's
-    // profile editor is a form, so it clears the chrome as well.
+    // one tap away in the mini player. The wizard has nothing playing yet, so
+    // it stays clear too. Circle's profile editor is a form, so it clears the
+    // chrome as well.
     val showMiniPlayer =
-        route != null && route != Routes.PLAYER && route != Routes.REEL &&
+        route != null && route != Routes.PLAYER &&
             route != Routes.CIRCLE_PROFILE && !inOnboarding
     val message = playerState.message
 
@@ -399,13 +397,6 @@ fun SpartialApp(startOnboarding: Boolean = false) {
                         navController.navigate(Routes.album(name, albumId))
                     },
                     onOpenTrending = { navController.navigate(Routes.TRENDING) },
-                )
-            }
-
-            composable(Routes.REEL) {
-                ReelScreen(
-                    onOpenSearch = { navController.navigate(Routes.SEARCH) },
-                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 )
             }
 

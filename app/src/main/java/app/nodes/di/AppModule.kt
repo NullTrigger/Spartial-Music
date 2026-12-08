@@ -105,7 +105,7 @@ private val MIGRATION_4_5 = object : Migration(4, 5) {
 }
 
 /**
- * v6 adds the Reel's social graph, both tables in one step:
+ * v6 adds the social graph, both tables in one step:
  * `followed_artists` (local-first follows) and `pending_like_ops` (likes the
  * user saved locally that YouTube Music has not accepted yet). Nothing
  * existing is touched.

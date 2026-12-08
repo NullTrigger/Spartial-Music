@@ -15,8 +15,8 @@ import javax.inject.Inject
  * static thumbnails only - there is no animated or looping cover field in any
  * response the app reads, and this project does not guess request shapes or
  * add new endpoints for a cosmetic feature. Until a looping cover turns up in
- * data the app already fetches, this provider returns null and the Reel shows
- * the generated cover.
+ * data the app already fetches, this provider returns null and the player
+ * shows the generated cover.
  */
 class YouTubeMusicCoverProvider @Inject constructor() : AnimatedCoverProvider {
     override val id: String = CoverProviderIds.YOUTUBE_MUSIC

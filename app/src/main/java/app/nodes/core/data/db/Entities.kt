@@ -105,8 +105,7 @@ data class FollowedArtistEntity(
 
 /**
  * A like the user saved locally that YouTube Music has not accepted yet.
- * Retried on app start and when the Reel opens, with an attempt cap so a
- * refused track cannot loop forever.
+ * Retried with an attempt cap so a refused track cannot loop forever.
  */
 @Entity(tableName = "pending_like_ops", primaryKeys = ["trackId"])
 data class PendingLikeEntity(

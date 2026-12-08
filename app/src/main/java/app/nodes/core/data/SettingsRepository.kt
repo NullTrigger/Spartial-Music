@@ -82,7 +82,7 @@ data class AppSettings(
      */
     val autoplaySimilar: Boolean = true,
     val skipSilence: Boolean = false,
-    /** Animated Reel covers: user loops and provider videos. On by default. */
+    /** Animated covers: user loops and provider videos. On by default. */
     val animatedCovers: Boolean = true,
     /** Whether an animated cover may stream over mobile data. Off by default. */
     val animatedCoversOnMobile: Boolean = false,

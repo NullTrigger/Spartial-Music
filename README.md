@@ -251,7 +251,7 @@ Five floating tabs and one persistent mini player:
 | Tab | What it does |
 | --- | --- |
 | 🏠 **Home** | Full-bleed hero that bleeds its colour into the page, recently played, continue playing and provider shelves |
-| 🎞️ **Reel** | An endless vertical feed that *is* the queue - swipe to change track, like, add, share, save |
+| 🟠 **Circle** | A social tab: 24h song stories, a world chat with shared-track cards, and your own profile |
 | 👥 **Sessions** | Listen Together rooms over a room code, guest mode included |
 | 📚 **Library** | Playlists and pins, liked songs, recents, artists, Spotify playlists, local search and an all-songs shortcut |
 | 🔍 **Search** | Genre tiles, recent and suggested searches, grouped song/album/artist results with filters |
@@ -298,9 +298,9 @@ only appears on the five tab roots.
   Spotify's own recommendations on Home, and opt-in animated Canvas covers
 - [x] 💬 **Discord rich presence** - gateway presence with a template line, up to
   two buttons and a chosen status
-- [x] **Spartial Reel**: an endless vertical feed that *is* the play queue —
-  swipe to change tracks, like, add to playlist, share, save
-- [x] **Follow artists**, local-first, with a Following tab in the Reel
+- [x] **Spartial Circle**: a social tab with 24h song stories, a world chat
+  with shared-track cards, and a local profile
+- [x] **Follow artists**, local-first
 - [x] **Auto-sync with account** (off by default): while it is on and you are
   signed in, likes travel both ways, copied playlists are refreshed in place,
   and plays are reported to YouTube Music's history — only for YouTube Music

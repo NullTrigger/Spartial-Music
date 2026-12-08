@@ -75,7 +75,7 @@ The implementation is in `core/cover/SpotifyCanvasCoverProvider.kt`,
    `clienttoken.spotify.com`. URLs are accepted only from HTTPS `*.scdn.co`
    hosts. The video is streamed to Media3 for playback; it is not downloaded or
    cached by the app.
-4. The result uses the existing **Animated covers** preference in Reel and Now
+4. The result uses the existing **Animated covers** preference in Now
    Playing. It is muted, released when the screen is hidden, and suppressed on
    metered networks unless the listener has enabled mobile data for animated
    covers. Reduced motion and playback errors fall back to static artwork.
