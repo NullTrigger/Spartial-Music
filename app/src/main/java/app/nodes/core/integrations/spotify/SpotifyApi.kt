@@ -165,26 +165,34 @@ class SpotifyApi @Inject constructor(
         if (!isConnected()) return emptyList()
         val query = "${track.title} ${track.artist}"
         val root = runCatching {
-            pathfinder(OPERATION_SEARCH, HASH_SEARCH, null, searchVariables(query))
+            pathfinder(OPERATION_SEARCH, HASH_SEARCH, HASH_SEARCH_LEGACY, searchVariables(query))
         }.getOrNull() ?: return emptyList()
-        return root.obj("data")?.obj("searchV2")?.obj("tracksV2")?.arr("items").orEmpty()
-            .mapNotNull { entry ->
-                runCatching {
-                    val data = entry.jsonObject.obj("item")?.obj("data") ?: return@mapNotNull null
-                    val uri = data.str("uri") ?: data.str("_uri") ?: return@mapNotNull null
-                    val title = data.str("name").takeIf { !it.isNullOrBlank() } ?: return@mapNotNull null
-                    val artists = data.obj("artists")?.arr("items").orEmpty().mapNotNull { artist ->
-                        artist.jsonObject.obj("profile")?.str("name")?.takeIf(String::isNotBlank)
-                    }
-                    if (artists.isEmpty()) return@mapNotNull null
-                    SpotifyCanvasCandidate(
-                        id = uri.substringAfterLast(':'),
-                        title = title,
-                        artists = artists,
-                        album = data.obj("albumOfTrack")?.str("name"),
-                        durationMs = (data.obj("trackDuration") ?: data.obj("duration"))
-                            ?.int("totalMilliseconds")?.toLong() ?: 0L,
-                    )
+        // The live response moved the track list from tracksV2.items to
+        // topResultsV2.itemsV2, where each entry is a typed wrapper; only
+        // TrackResponseWrapper entries are candidate recordings.
+        val entries = root.obj("data")?.obj("searchV2")?.obj("topResultsV2")?.arr("itemsV2").orEmpty()
+        return entries.mapNotNull { entry ->
+            runCatching {
+                val wrapper = entry.jsonObject
+                if (wrapper.str("__typename") != "TrackResponseWrapper") return@mapNotNull null
+                // The live mapping destructures each entry as {item: e}, and
+                // item carries the track fields; data is the GraphQL-alias
+                // fallback some response variants use.
+                val data = wrapper.obj("item") ?: wrapper.obj("data") ?: return@mapNotNull null
+                val uri = data.str("uri") ?: data.str("_uri") ?: return@mapNotNull null
+                val title = data.str("name").takeIf { !it.isNullOrBlank() } ?: return@mapNotNull null
+                val artists = data.obj("artists")?.arr("items").orEmpty().mapNotNull { artist ->
+                    artist.jsonObject.obj("profile")?.str("name")?.takeIf(String::isNotBlank)
+                }
+                if (artists.isEmpty()) return@mapNotNull null
+                SpotifyCanvasCandidate(
+                    id = uri.substringAfterLast(':'),
+                    title = title,
+                    artists = artists,
+                    album = data.obj("albumOfTrack")?.str("name"),
+                    durationMs = (data.obj("trackDuration") ?: data.obj("duration"))
+                        ?.int("totalMilliseconds")?.toLong() ?: 0L,
+                )
                 }.getOrNull()
             }
     }
@@ -217,6 +225,7 @@ class SpotifyApi @Inject constructor(
                         put("offset", offset)
                         put("limit", TRACK_PAGE_LIMIT)
                         put("enableWatchFeedEntrypoint", false)
+                        put("includeEpisodeContentRatingsV2", false)
                     },
                 )
                 val content = page.obj("data")?.obj("playlistV2")?.obj("content")
@@ -441,28 +450,35 @@ class SpotifyApi @Inject constructor(
         putJsonArray("filters") { add("Playlists") }
         put("order", JsonNull)
         put("textFilter", "")
+        // Mirrors the live web-player call: with flatten on the player omits
+        // expandedFolders and flattens folders in, so the full feature set is
+        // what the persisted query expects.
         putJsonArray("features") {
             add("LIKED_SONGS")
             add("YOUR_EPISODES_V2")
             add("PRERELEASES")
+            add("PRERELEASES_V2")
+            add("CLIPS")
             add("EVENTS")
         }
         put("limit", PLAYLIST_PAGE_LIMIT)
         put("offset", offset)
         put("flatten", true)
-        putJsonArray("expandedFolders") {}
         put("folderUri", JsonNull)
-        put("includeFoldersWhenFlattening", false)
+        put("includeFoldersWhenFlattening", true)
     }
 
+    // The variable set the live searchSuggestions query reads: the term is
+    // named query, and the album pre-release and episode ratings flags
+    // replaced the older audiobook / pre-release ones.
     private fun searchVariables(query: String): JsonObject = buildJsonObject {
-        put("searchTerm", query)
+        put("query", query)
         put("offset", 0)
-        put("limit", SEARCH_PAGE_LIMIT)
-        put("numberOfTopResults", 5)
-        put("includeAudiobooks", false)
-        put("includePreReleases", false)
+        put("limit", 30)
+        put("numberOfTopResults", 30)
         put("includeAuthors", false)
+        put("includeAlbumPreReleases", false)
+        put("includeEpisodeContentRatingsV2", false)
     }
 
     /** The widest source of an image's first entry; Spotify lists sizes in no fixed order. */
@@ -502,23 +518,24 @@ class SpotifyApi @Inject constructor(
         private const val OPERATION_LIBRARY = "libraryV3"
         private const val OPERATION_FETCH_PLAYLIST = "fetchPlaylist"
         private const val OPERATION_PROFILE = "profileAttributes"
-        private const val OPERATION_SEARCH = "searchTracks"
+        private const val OPERATION_SEARCH = "searchSuggestions"
         private const val OPERATION_CANVAS = "canvas"
 
         // Spotify rotates persisted-query hashes as the web player is deployed.
-        // The live pair was read from the web player on 2026-10-16; the legacy
-        // pair is what earlier builds shipped and still answer on some deploys.
-        private const val HASH_LIBRARY = "390c78e5b951029bad359785e69b07b536a509c581cbcd0aded5e5067f187455"
-        private const val HASH_LIBRARY_LEGACY = "973e511ca44261fda7eebac8b653155e7caee3675abb4fb110cc1b8c78b091c3"
-        private const val HASH_FETCH_PLAYLIST = "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf"
-        private const val HASH_FETCH_PLAYLIST_LEGACY = "346811f856fb0b7e4f6c59f8ebea78dd081c6e2fb01b77c954b26259d5fc6763"
+        // The live pair was read from the web player on 2026-12-08; the legacy
+        // pair is what the previous build shipped and still answers on some
+        // deploys, so a fresh rotation gets a second try before giving up.
+        private const val HASH_LIBRARY = "83c39c86ce0bd2f045ba068154ef1bf7a75483951fa1c7f1bf28a77b9540f38c"
+        private const val HASH_LIBRARY_LEGACY = "390c78e5b951029bad359785e69b07b536a509c581cbcd0aded5e5067f187455"
+        private const val HASH_FETCH_PLAYLIST = "9d10e82a075b6d371a5a8161fc8b1b802ca55971d52bb79d127a0251a432c57e"
+        private const val HASH_FETCH_PLAYLIST_LEGACY = "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf"
         private const val HASH_PROFILE = "08ffb4730af3746e04a8301396f20875dbbce10c75243803091a9274eacc8ac0"
-        private const val HASH_SEARCH = "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751"
+        private const val HASH_SEARCH = "384b40abf8539c17d0627bc004f87b92b98bead65ff7173f68895633c66b1c06"
+        private const val HASH_SEARCH_LEGACY = "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751"
         private const val HASH_CANVAS = "575138ab27cd5c1b3e54da54d0a7cc8d85485402de26340c2145f0f6bb5e7a9f"
 
         private const val PLAYLIST_PAGE_LIMIT = 50
         private const val TRACK_PAGE_LIMIT = 100
-        private const val SEARCH_PAGE_LIMIT = 20
         private const val DEFAULT_CLIENT_VERSION = "1.2.77.0"
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val BARE_JSON_MEDIA_TYPE = "application/json".toMediaType()
