@@ -68,7 +68,7 @@ class FeedSuggestionsTest {
         assertEquals("Solo", shaped.becauseSeed?.artist)
         // What is neither top pick nor on the because shelf is variety.
         assertEquals(listOf("c4", "c5"), shaped.fresh.map { it.id })
-        // The queue and the Reel append in this order.
+        // The queue appends in this order.
         assertEquals("c1", shaped.ordered.first().id)
         assertEquals("c5", shaped.ordered.last().id)
     }

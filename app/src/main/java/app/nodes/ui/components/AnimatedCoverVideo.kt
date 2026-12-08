@@ -41,7 +41,7 @@ import java.io.File
 import kotlin.math.sqrt
 
 /**
- * A muted, video-only ExoPlayer layer shared by Now Playing and Reel covers.
+ * A muted, video-only ExoPlayer layer used by Now Playing covers.
  * Remote media uses Media3's plain data-source stack: it is streamed, not
  * downloaded or cached. The player is released with this composable.
  */

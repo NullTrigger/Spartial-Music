@@ -43,7 +43,7 @@ data class SuggestionsUiState(
 /**
  * The For You screen. The shelves come from [FeedSuggestions], the one
  * suggestion mechanism this app uses: the provider's home feed shaped around
- * what played last, so the queue and the Reel suggest the same music.
+ * what played last, so the queue suggests the same music.
  */
 @HiltViewModel
 class SuggestionsViewModel @Inject constructor(

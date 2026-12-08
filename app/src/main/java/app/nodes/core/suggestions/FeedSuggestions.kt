@@ -12,8 +12,8 @@ import app.nodes.core.model.Track
 import app.nodes.core.source.MusicSource
 
 /**
- * The one suggestion mechanism, shared by the For You screen, the queue
- * top-up and the Reel feed.
+ * The one suggestion mechanism, shared by the For You screen and the queue
+ * top-up.
  *
  * Suggestions are derived from the same Home feed the provider already
  * builds, plus the local listening history. No extra provider call and no new
@@ -26,8 +26,7 @@ import app.nodes.core.source.MusicSource
  *  - [Shaped.fresh]: the rest of the feed, for variety.
  *
  * [Shaped.ordered] appends the echo first and then the editorial picks and
- * the variety, which is the order the queue and the Reel keep the music going
- * in.
+ * the variety, which is the order the queue keeps the music going in.
  */
 internal object FeedSuggestions {
 

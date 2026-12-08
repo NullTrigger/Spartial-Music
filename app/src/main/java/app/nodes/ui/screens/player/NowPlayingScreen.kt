@@ -53,6 +53,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -135,6 +136,7 @@ import app.nodes.core.util.formatDuration
 import app.nodes.playback.PlayerUiState
 import app.nodes.playback.RepeatMode
 import app.nodes.ui.components.AddToPlaylistBus
+import app.nodes.ui.components.AddToStoryBus
 import app.nodes.ui.components.Artwork
 import app.nodes.ui.components.CastRouteButton
 import app.nodes.ui.components.CircleIconButton
@@ -659,6 +661,10 @@ fun NowPlayingScreen(
             onAddToQueue = {
                 showTrackOptions = false
                 playerViewModel.addToQueue(track)
+            },
+            onAddToStory = {
+                showTrackOptions = false
+                AddToStoryBus.request(track)
             },
         )
     }
@@ -2296,6 +2302,7 @@ private fun TrackOptionsSheet(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    onAddToStory: () -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -2313,6 +2320,12 @@ private fun TrackOptionsSheet(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        SheetAction(
+            label = stringResource(R.string.player_add_to_story),
+            subtitle = stringResource(R.string.player_add_to_story_detail),
+            icon = Icons.Rounded.AddCircle,
+            onClick = onAddToStory,
         )
         if (ArtistCredits.names(track.artist).isNotEmpty()) {
             SheetAction(
@@ -2371,6 +2384,7 @@ private fun SheetAction(
     label: String,
     icon: ImageVector,
     onClick: () -> Unit,
+    subtitle: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -2386,11 +2400,20 @@ private fun SheetAction(
             modifier = Modifier.size(22.dp),
         )
         Spacer(Modifier.width(16.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = SpartialWhite,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = SpartialWhite,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SpartialGrey,
+                )
+            }
+        }
     }
 }
 

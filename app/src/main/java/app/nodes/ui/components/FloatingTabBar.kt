@@ -160,7 +160,7 @@ private val BarHorizontalPadding = 16.dp
  * bottom edge sits 8dp above it. Both states bottom out on the same baseline,
  * `safeAreaBottom + 12dp`.
  *
- * **Expanded**: the dark pill (Home, Reel, Sessions, Library) with the
+ * **Expanded**: the dark pill (Home, Circle, Sessions, Library) with the
  * Search circle beside it. **Collapsed**: one row - the current tab's circle,
  * the mini player, Search - or, with nothing loaded, two equal circles centred
  * as a group.
@@ -761,10 +761,10 @@ val SpartialNavItems = listOf(
         R.drawable.ic_nav_home_outline,
     ),
     BottomNavItem(
-        "reel",
-        R.string.nav_reel,
-        R.drawable.ic_nav_reel,
-        R.drawable.ic_nav_reel_outline,
+        "circle",
+        R.string.nav_circle,
+        R.drawable.ic_nav_circle,
+        R.drawable.ic_nav_circle_outline,
     ),
     BottomNavItem(
         "sessions",

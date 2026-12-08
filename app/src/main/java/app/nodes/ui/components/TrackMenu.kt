@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -75,6 +76,7 @@ fun TrackMenuButton(
     onViewArtist: (() -> Unit)? = null,
     onViewAlbum: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
+    onAddToStory: (() -> Unit)? = null,
     onRemoveFromQueue: (() -> Unit)? = null,
     removeEnabled: Boolean = true,
     onMoveUp: (() -> Unit)? = null,
@@ -103,6 +105,7 @@ fun TrackMenuButton(
             onViewArtist = onViewArtist,
             onViewAlbum = onViewAlbum,
             onAddToPlaylist = onAddToPlaylist,
+            onAddToStory = onAddToStory,
             onRemoveFromQueue = onRemoveFromQueue,
             removeEnabled = removeEnabled,
             onMoveUp = onMoveUp,
@@ -128,6 +131,7 @@ fun TrackMenuDropdown(
     onViewArtist: (() -> Unit)? = null,
     onViewAlbum: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
+    onAddToStory: (() -> Unit)? = null,
     onRemoveFromQueue: (() -> Unit)? = null,
     removeEnabled: Boolean = true,
     onMoveUp: (() -> Unit)? = null,
@@ -141,6 +145,16 @@ fun TrackMenuDropdown(
         expanded = expanded,
         onDismissRequest = onDismiss,
     ) {
+            if (onAddToStory != null) {
+                QueueMenuItem(
+                    label = stringResource(R.string.player_add_to_story),
+                    icon = Icons.Rounded.AddCircle,
+                ) {
+                    onDismiss()
+                    onAddToStory()
+                }
+                HorizontalDivider()
+            }
             if (onViewArtist != null) {
                 QueueMenuItem(
                     label = stringResource(R.string.player_view_artist),

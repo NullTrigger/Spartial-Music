@@ -328,9 +328,9 @@ Google Play build **without the unofficial YouTube source** is planned; if and
 when it ships, the unofficial source will not be in it, and this page will
 still describe the full build only.
 
-### Animated covers (Reel)
+### Animated covers
 
-The Reel can loop a short video behind a track. Covers are **streamed and never
+The player can loop a short video behind a track. Covers are **streamed and never
 saved**: no cache, no download, no disk write, and the player is muted with its
 audio track type disabled so it can never interrupt the music. Sources are the
 user's own picked files and, in the full (foss) build only, YouTube Music if and

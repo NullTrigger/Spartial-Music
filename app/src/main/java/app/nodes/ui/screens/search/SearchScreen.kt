@@ -183,8 +183,7 @@ fun SearchScreen(
                     SectionHeader(title = stringResource(R.string.search_browse_music))
                 }
                 genreRows(browse) { entry ->
-                    // Charts is the Trending page, reached from here now that
-                    // the tab bar carries the Reel instead.
+                    // Charts is the Trending page, reached from here.
                     if (entry.query == "charts") onOpenTrending() else viewModel.useRecent(entry.query)
                 }
                 return@LazyColumn

@@ -8,7 +8,7 @@ package app.nodes.core.cover
 import app.nodes.core.model.Track
 
 /**
- * A short looping video to play behind Reel or Now Playing in place of the static cover.
+ * A short looping video to play behind Now Playing in place of the static cover.
  *
  * [url] is either an `https` streaming URL from a provider or an absolute
  * path to a file the user picked. Nothing is ever written to disk except
