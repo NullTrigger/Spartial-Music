@@ -46,7 +46,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * short-lived token the web player mints for itself (see [SpotifyTokenHarvest]),
  * so no Spotify app registration or Client ID is needed. Library, playlist,
  * search and profile reads go through the web player's own Pathfinder GraphQL
- * API — `api.spotify.com/v1/*` answers a cookie-minted token with 429 since
+ * API — `api.spotify.com/v1` answers a cookie-minted token with 429 since
  * Spotify's December 2025 restrictions, so those endpoints are never called.
  * This path is unofficial, outside the Spotify Web API terms, and can break at
  * any time. The app reads account and playlist metadata; the opt-in Canvas path
