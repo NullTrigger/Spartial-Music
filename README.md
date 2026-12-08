@@ -15,6 +15,28 @@
   Spotify and Discord when you ask for them.
 </p>
 
+> [!IMPORTANT]
+> ### 💛 Please support this project — it is built by one developer
+>
+> No company, no team, no investors, no ads. One person writes the app, reads
+> every crash report and answers every message in their spare time — which is
+> also why a bug can sit for a week: there is nobody else to hand it to.
+>
+> The app is free and open source, and the best support costs nothing:
+> **join the communities**. That is how new people find the project, and where
+> releases and beta builds land first.
+>
+> - 💬 **[Join the Discord server](https://discord.gg/YcmeNZJh)** — say hello, ask
+>   for help, suggest what comes next, or just report that something broke.
+> - 📣 **[Follow the Telegram channel](https://t.me/spartialmusic)** — release
+>   notes and beta builds land there first.
+> - ⭐ **[Star the repository](https://github.com/NullTrigger/Spartial-Music/stargazers)** —
+>   it is how other people find the project at all.
+> - 🐞 **[Report bugs](https://github.com/NullTrigger/Spartial-Music/issues)** instead
+>   of leaving — a screenshot and the steps that broke it are often the whole fix.
+>
+> A single person reads all of it. Thank you for being here. 🧡
+
 <p align="center">
   <a href="https://t.me/spartialmusic">
     <img src="branding/telegram-banner.png" alt="Join the Spartial Music community on Telegram for release dates, updates and beta builds" width="100%">
