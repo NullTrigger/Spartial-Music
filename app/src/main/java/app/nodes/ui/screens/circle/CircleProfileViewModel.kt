@@ -88,9 +88,15 @@ class CircleProfileViewModel @Inject constructor(
         viewModelScope.launch {
             val savedPath = saveAvatar(uri)
             if (savedPath != null) {
-                val previous = _state.value.avatarPath
-                _state.update { it.copy(avatarPath = savedPath) }
-                deleteAvatarIfUnused(previous, savedPath)
+                // The previous picture stays on disk until the profile is saved:
+                // backing out of this screen must not delete the avatar the
+                // stored profile still points at.
+                _state.update { it.copy(avatarPath = savedPath, errorRes = null) }
+            } else {
+                // The picker returned a URI we cannot read (revoked grant, a
+                // cloud item that is not downloaded, or a non-image). Say so
+                // instead of leaving the old avatar in place with no feedback.
+                _state.update { it.copy(errorRes = R.string.circle_profile_avatar_error) }
             }
         }
     }
@@ -107,6 +113,7 @@ class CircleProfileViewModel @Inject constructor(
         _state.update { it.copy(saving = true, errorRes = null) }
         viewModelScope.launch {
             repository.updateProfile(name, current.avatarPath)
+            pruneAvatars(keep = current.avatarPath)
             _state.update { it.copy(saving = false) }
             _saved.emit(Unit)
         }
@@ -120,10 +127,13 @@ class CircleProfileViewModel @Inject constructor(
 
     private suspend fun saveAvatar(uri: Uri): String? = withContext(Dispatchers.IO) {
         runCatching {
+            // Decoding bounds must not take the decode result: with
+            // inJustDecodeBounds set, decodeStream always returns null and only
+            // fills the options. Using it as a success check dropped every pick.
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, bounds)
-            } ?: return@runCatching null
+            val boundsStream = context.contentResolver.openInputStream(uri)
+                ?: return@runCatching null
+            boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
 
             var sample = 1
@@ -131,8 +141,8 @@ class CircleProfileViewModel @Inject constructor(
                 sample *= 2
             }
             val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            val decoded = context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, options)
+            val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, options)
             } ?: return@runCatching null
 
             val longest = maxOf(decoded.width, decoded.height)
@@ -159,11 +169,19 @@ class CircleProfileViewModel @Inject constructor(
         }.getOrNull()
     }
 
-    private fun deleteAvatarIfUnused(previous: String?, current: String?) {
-        if (previous == null || previous == current) return
-        val dir = File(context.filesDir, AVATAR_DIR).canonicalFile
-        val old = runCatching { File(previous).canonicalFile }.getOrNull() ?: return
-        if (old.parentFile == dir && old.exists()) old.delete()
+    /**
+     * Deletes every stored avatar except [keep] once the profile is saved, so
+     * pictures abandoned by backing out before saving do not pile up. Only the
+     * avatar directory is touched, and only after the profile points elsewhere.
+     */
+    private suspend fun pruneAvatars(keep: String?) = withContext(Dispatchers.IO) {
+        val dir = File(context.filesDir, AVATAR_DIR)
+        val kept = keep?.let { runCatching { File(it).canonicalFile }.getOrNull() }
+        dir.listFiles()?.forEach { file ->
+            if (kept == null || runCatching { file.canonicalFile }.getOrNull() != kept) {
+                file.delete()
+            }
+        }
     }
 
     private companion object {

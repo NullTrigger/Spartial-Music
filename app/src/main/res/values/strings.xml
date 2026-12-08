@@ -772,6 +772,7 @@
     <string name="circle_profile_title">Create your Circle profile</string>
     <string name="circle_profile_subtitle">Pick a name and a logo. They show on your story and in world chat.</string>
     <string name="circle_profile_upload">Upload logo</string>
+    <string name="circle_profile_avatar_error">That picture could not be read. Try another one.</string>
     <string name="circle_profile_preview_caption">How you appear in Circle</string>
     <string name="circle_profile_display_name">Display name</string>
     <string name="circle_profile_name_placeholder">Your name</string>
