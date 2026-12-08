@@ -377,21 +377,25 @@ private fun WorldChatHeader(liveCount: Int) {
             style = SpartialType.sectionTitle,
             color = SpartialWhite,
         )
-        Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier
-                .size(8.dp)
-                .background(LiveGreen, CircleShape),
-        )
         Spacer(Modifier.weight(1f))
-        Text(
-            text = stringResource(
-                R.string.circle_live_count,
-                java.text.NumberFormat.getIntegerInstance().format(liveCount),
-            ),
-            style = MaterialTheme.typography.labelMedium,
-            color = CircleMuted,
-        )
+        // The count is real, so an empty chat shows no "live" marker at all
+        // rather than a made-up crowd.
+        if (liveCount > 0) {
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .background(LiveGreen, CircleShape),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(
+                    R.string.circle_live_count,
+                    java.text.NumberFormat.getIntegerInstance().format(liveCount),
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = CircleMuted,
+            )
+        }
     }
 }
 

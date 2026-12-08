@@ -11,7 +11,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import app.nodes.BuildConfig
 import app.nodes.core.model.Track
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
@@ -21,7 +20,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
@@ -35,8 +33,8 @@ private val Context.circleDataStore: DataStore<Preferences> by
  *
  * A story is one song for 24 hours; messages are a flat world chat that can
  * quote an earlier post and carry a song card. Nothing here talks to a network
- * and nothing leaves the device. [DemoCircleData] fills the session in debug
- * builds so the UI has something to draw; release builds start empty.
+ * and nothing leaves the device. Both start empty: every story and every post
+ * comes from this device, so the UI never shows people who do not exist.
  *
  * Phase 2 replaces this class behind [CircleRepository] with a networked
  * implementation and leaves the UI unchanged.
@@ -50,14 +48,6 @@ class LocalCircleRepository @Inject constructor(
 
     private val _stories = MutableStateFlow<List<CircleStory>>(emptyList())
     private val _messages = MutableStateFlow<List<CircleMessage>>(emptyList())
-
-    init {
-        if (BuildConfig.DEBUG) {
-            val now = System.currentTimeMillis()
-            _stories.value = DemoCircleData.stories(now)
-            _messages.value = DemoCircleData.messages(now)
-        }
-    }
 
     override val profile: Flow<CircleProfile?> = store.data
         .map { prefs -> prefs.toProfile() }
@@ -75,14 +65,10 @@ class LocalCircleRepository @Inject constructor(
         .map { list -> list.sortedBy { it.createdAt } }
         .distinctUntilChanged()
 
+    // Without a backend, "live" is simply how many distinct people have posted
+    // this session: nobody is invented to make the chat look busy.
     override val liveCount: Flow<Int> =
-        if (BuildConfig.DEBUG) {
-            flowOf(DemoCircleData.LIVE_COUNT)
-        } else {
-            // Without a backend, "live" is simply how many distinct people have
-            // posted this session. Release builds never invent users.
-            _messages.map { list -> list.map { it.userId }.distinct().size }
-        }
+        _messages.map { list -> list.map { it.userId }.distinct().size }
 
     override suspend fun updateProfile(displayName: String, avatarPath: String?) {
         store.edit { prefs ->
