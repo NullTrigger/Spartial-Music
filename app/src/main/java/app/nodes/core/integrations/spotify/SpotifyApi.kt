@@ -264,7 +264,8 @@ class SpotifyApi @Inject constructor(
         var attemptedHash = hash
         var retriedAuth = false
         var retriedHash = false
-        while (true) {
+        var resolved: JsonObject? = null
+        while (resolved == null) {
             val body = buildJsonObject {
                 put("variables", variables)
                 put("operationName", operation)
@@ -328,8 +329,11 @@ class SpotifyApi @Inject constructor(
             if (messages.isNotEmpty() && root.obj("data") == null) {
                 throw SpotifyPlaylistException(SpotifyPlaylistLoadIssue.RESPONSE)
             }
-            return@withContext root
+            resolved = root
         }
+        // The loop only exits once a page has been accepted; the elvis keeps the
+        // lambda statically typed as JsonObject instead of Unit.
+        resolved ?: throw SpotifyPlaylistException(SpotifyPlaylistLoadIssue.RESPONSE)
     }
 
     private data class SpotifyResponse(val status: Int, val payload: String)
