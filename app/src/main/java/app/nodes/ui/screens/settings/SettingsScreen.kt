@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
@@ -53,6 +54,7 @@ fun SettingsScreen(
     onOpenData: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenProfile: () -> Unit,
+    onOpenCircleProfile: () -> Unit,
     onOpenIntegrations: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -103,6 +105,13 @@ fun SettingsScreen(
                     value = settings.profileDisplayName,
                     icon = Icons.Rounded.Person,
                     onClick = onOpenProfile,
+                )
+                SettingsDivider()
+                SettingsValueRow(
+                    title = stringResource(R.string.circle_profile_settings_title),
+                    subtitle = stringResource(R.string.circle_profile_settings_subtitle),
+                    icon = Icons.Rounded.Groups,
+                    onClick = onOpenCircleProfile,
                 )
             }
         }

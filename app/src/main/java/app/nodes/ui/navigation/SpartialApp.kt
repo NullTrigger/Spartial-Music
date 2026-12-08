@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -36,6 +39,7 @@ import androidx.navigation.compose.rememberNavController
 import app.nodes.R
 import app.nodes.core.crash.AppSnapshot
 import app.nodes.ui.components.AddToPlaylistBus
+import app.nodes.ui.components.AddToStoryBus
 import app.nodes.ui.components.FloatingTabBar
 import app.nodes.ui.components.MessageBanner
 import app.nodes.ui.components.MiniPlayer
@@ -44,6 +48,10 @@ import app.nodes.ui.theme.rememberArtworkPalette
 import app.nodes.ui.components.ScrollTopBus
 import dev.chrisbanes.haze.hazeSource
 import app.nodes.ui.screens.collection.CollectionScreen
+import app.nodes.ui.screens.circle.CircleEvent
+import app.nodes.ui.screens.circle.CircleProfileSetupScreen
+import app.nodes.ui.screens.circle.CircleScreen
+import app.nodes.ui.screens.circle.CircleViewModel
 import app.nodes.ui.screens.diagnostics.DiagnosticsScreen
 import app.nodes.ui.screens.home.HomeScreen
 import app.nodes.ui.screens.library.LibraryScreen
@@ -95,13 +103,16 @@ fun SpartialApp(startOnboarding: Boolean = false) {
     // The bar is persistent: every screen except the full-screen player, the
     // pre-auth login flow and the first-run wizard keeps it docked, nested
     // screens included.
-    val showBar = route != null && route != Routes.PLAYER && route != Routes.LOGIN && !inOnboarding
+    val showBar = route != null && route != Routes.PLAYER && route != Routes.LOGIN &&
+        route != Routes.CIRCLE_PROFILE && !inOnboarding
     // The full player owns the screen; every other destination keeps playback
     // one tap away in the mini player. The Reel is the other exception: it is
     // the player, full-bleed, so a capsule over it would only cover the art.
-    // The wizard has nothing playing yet, so it stays clear too.
+    // The wizard has nothing playing yet, so it stays clear too. Circle's
+    // profile editor is a form, so it clears the chrome as well.
     val showMiniPlayer =
-        route != null && route != Routes.PLAYER && route != Routes.REEL && !inOnboarding
+        route != null && route != Routes.PLAYER && route != Routes.REEL &&
+            route != Routes.CIRCLE_PROFILE && !inOnboarding
     val message = playerState.message
 
     // The bar's hue is the record's. This is the player's own palette sampler:
@@ -140,9 +151,38 @@ fun SpartialApp(startOnboarding: Boolean = false) {
     // route is copied somewhere a dying process can still read it.
     LaunchedEffect(route) { AppSnapshot.route = route }
 
+    // Circle's "add to story" is requested from the player menu and from the
+    // Circle header. This app-scoped view model owns the post so it survives the
+    // requesting screen: it posts when a profile exists, and detours through
+    // profile setup first when there is none.
+    val circleViewModel: CircleViewModel = hiltViewModel()
+    val circleState by circleViewModel.state.collectAsStateWithLifecycle()
+    val storyRequest by AddToStoryBus.track.collectAsStateWithLifecycle()
+    var circleMessageRes by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(circleViewModel) {
+        circleViewModel.events.collect { event ->
+            if (event is CircleEvent.Message) circleMessageRes = event.messageRes
+        }
+    }
+    LaunchedEffect(circleMessageRes) {
+        if (circleMessageRes != null) {
+            delay(4_000)
+            circleMessageRes = null
+        }
+    }
+    LaunchedEffect(storyRequest, circleState.profile) {
+        val track = storyRequest ?: return@LaunchedEffect
+        if (circleState.profile != null) {
+            circleViewModel.postStory(track)
+            AddToStoryBus.clear()
+        } else if (route != Routes.CIRCLE_PROFILE) {
+            navController.navigate(Routes.CIRCLE_PROFILE) { launchSingleTop = true }
+        }
+    }
+
     // The mini player blurs whatever scrolls behind it, and the NavHost content
     // is that backdrop. The floating bar is flat and no longer samples it.
-    val hazeState = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
+    val hazeState = remember { dev.chrisbanes.haze.HazeState() }
 
     Box(
         Modifier
@@ -305,6 +345,26 @@ fun SpartialApp(startOnboarding: Boolean = false) {
 
             composable(Routes.SESSIONS) { SessionsScreen() }
 
+            composable(Routes.CIRCLE) {
+                CircleScreen(
+                    onNeedProfile = {
+                        navController.navigate(Routes.CIRCLE_PROFILE) { launchSingleTop = true }
+                    },
+                )
+            }
+
+            composable(Routes.CIRCLE_PROFILE) {
+                CircleProfileSetupScreen(
+                    onDone = { navController.popBackStack() },
+                    onBack = {
+                        // Leaving the editor cancels a pending "add to story"
+                        // rather than posting it later out of nowhere.
+                        AddToStoryBus.clear()
+                        navController.popBackStack()
+                    },
+                )
+            }
+
             composable(Routes.STATS) {
                 StatsScreen(onBack = { navController.popBackStack() })
             }
@@ -435,6 +495,7 @@ fun SpartialApp(startOnboarding: Boolean = false) {
                     onOpenData = { navController.navigate(Routes.SETTINGS_DATA) },
                     onOpenAbout = { navController.navigate(Routes.SETTINGS_ABOUT) },
                     onOpenProfile = { navController.navigate(Routes.SETTINGS_PROFILE) },
+                    onOpenCircleProfile = { navController.navigate(Routes.CIRCLE_PROFILE) },
                     onOpenIntegrations = { navController.navigate(Routes.SETTINGS_INTEGRATIONS) },
                 )
             }
@@ -626,6 +687,16 @@ fun SpartialApp(startOnboarding: Boolean = false) {
             MessageBanner(
                 message = message,
                 onDismiss = playerViewModel::clearMessage,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding(),
+            )
+        }
+
+        circleMessageRes?.let { res ->
+            MessageBanner(
+                message = stringResource(res),
+                onDismiss = { circleMessageRes = null },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding(),

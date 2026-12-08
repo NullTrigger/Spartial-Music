@@ -761,10 +761,10 @@ val SpartialNavItems = listOf(
         R.drawable.ic_nav_home_outline,
     ),
     BottomNavItem(
-        "reel",
-        R.string.nav_reel,
-        R.drawable.ic_nav_reel,
-        R.drawable.ic_nav_reel_outline,
+        "circle",
+        R.string.nav_circle,
+        R.drawable.ic_nav_circle,
+        R.drawable.ic_nav_circle_outline,
     ),
     BottomNavItem(
         "sessions",

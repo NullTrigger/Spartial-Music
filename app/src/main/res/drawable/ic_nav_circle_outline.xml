@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The Spartial Music Authors.
+  Licensed under GPL-3.0-or-later. See LICENSE.
+
+  Circle glyph, the unselected outline weight: a ring drawn as an outer and an
+  inner circle with the even-odd fill rule. Tinted by the Icon that renders it.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M128,16 A112,112 0 1,0 128,240 A112,112 0 1,0 128,16 Z M128,40 A88,88 0 1,0 128,216 A88,88 0 1,0 128,40 Z" />
+</vector>

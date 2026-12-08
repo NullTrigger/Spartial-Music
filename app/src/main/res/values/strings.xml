@@ -187,6 +187,8 @@
     <string name="player_youtube_notice">Playing through the official YouTube player. Audio pauses when this screen closes.</string>
     <string name="player_like">Like</string>
     <string name="player_add_to_playlist">Add to playlist</string>
+    <string name="player_add_to_story">Add to story</string>
+    <string name="player_add_to_story_detail">Everyone in Circle sees it for 24 hours</string>
     <string name="player_queue_options">Queue options</string>
     <string name="player_play_next">Play next</string>
     <string name="player_add_to_queue">Add to queue</string>
@@ -572,6 +574,7 @@
     <string name="settings_crossfade_hint">How long one song fades out and the next fades in. The next song is loaded ahead, so the change has no gap.</string>
     <string name="settings_crossfade_value">%1$d s</string>
     <string name="nav_reel">Reel</string>
+    <string name="nav_circle">Circle</string>
     <string name="reel_title">Spartial Reel</string>
     <string name="reel_search">Search</string>
     <string name="reel_tab_for_you">For you</string>
@@ -758,5 +761,45 @@
     <string name="integrations_spotify_imported">Imported %1$d matched tracks to %2$s</string>
     <string name="integrations_spotify_privacy">Only playlist metadata is read. Matched tracks come from the active music catalogue; Spotify audio is never streamed or downloaded. Sign-in uses Spotify’s own website session instead of the official API, which Spotify’s terms do not cover and Spotify may block. Disconnect deletes the stored session and its cookie.</string>
     <string name="spotify_match_failed">Spotify track match failed</string>
+
+    <!-- Circle (social tab, Phase 1 UI + local data). -->
+    <string name="circle_title">Circle</string>
+    <string name="circle_add_story">Add story</string>
+    <string name="circle_your_story">Your story</string>
+    <string name="circle_no_stories">No stories yet. Share a song to start one.</string>
+    <string name="circle_world_chat">World chat</string>
+    <string name="circle_live_count">%1$s live</string>
+    <string name="circle_chat_empty_title">The world chat is quiet</string>
+    <string name="circle_chat_empty_body">Post the first message and share what you are listening to.</string>
+    <string name="circle_message_hint">Message the world…</string>
+    <string name="circle_send">Send</string>
+    <string name="circle_reply">Reply</string>
+    <string name="circle_replying_to">Replying to %1$s: %2$s</string>
+    <string name="circle_cancel_reply">Cancel reply</string>
+    <string name="circle_play_song">Play song</string>
+    <string name="circle_share_song">Share the playing song</string>
+    <string name="circle_play_song_first">Play a song first</string>
+    <string name="circle_story_added">Added to your story</string>
+    <string name="circle_story_failed">Could not add that to your story.</string>
+    <string name="circle_your_story_shares">Sharing a song for 24 hours</string>
+    <string name="circle_close_story">Close story</string>
+    <plurals name="circle_reply_count">
+        <item quantity="one">%1$d reply</item>
+        <item quantity="other">%1$d replies</item>
+    </plurals>
+
+    <!-- Circle profile setup. -->
+    <string name="circle_profile_title">Create your Circle profile</string>
+    <string name="circle_profile_subtitle">Pick a name and a logo. They show on your story and in world chat.</string>
+    <string name="circle_profile_upload">Upload logo</string>
+    <string name="circle_profile_preview_caption">How you appear in Circle</string>
+    <string name="circle_profile_display_name">Display name</string>
+    <string name="circle_profile_name_placeholder">Your name</string>
+    <string name="circle_profile_helper">You can change this later.</string>
+    <string name="circle_profile_name_error">Use a name between 2 and 24 characters.</string>
+    <string name="circle_profile_create">Create profile</string>
+    <string name="circle_profile_skip_logo">Skip logo for now</string>
+    <string name="circle_profile_settings_title">Circle profile</string>
+    <string name="circle_profile_settings_subtitle">Your name and logo in stories and world chat</string>
 
 </resources>
