@@ -48,4 +48,36 @@ class LyricsTranslationTest {
         assertEquals(original[1], translated[1])
         assertEquals("Último", translated[2].text)
     }
+
+    @Test
+    fun `a response split one segment per line maps back to the input lines`() {
+        assertEquals(
+            listOf("पंक्ति एक", "पंक्ति दो"),
+            splitTranslationChunks("पंक्ति एक\nपंक्ति दो", 2),
+        )
+    }
+
+    @Test
+    fun `a trailing newline carried by the last segment is dropped`() {
+        // gtx may hand the newline to the following segment; the joined
+        // response then ends with one and must not count as an extra line.
+        assertEquals(
+            listOf("Hello", "World"),
+            splitTranslationChunks("Hello\nWorld\n", 2),
+        )
+    }
+
+    @Test
+    fun `a merged response falls back to the per-line path`() {
+        // With a merged single segment the count no longer matches, so the
+        // caller retries each line individually instead of misaligning them.
+        assertEquals(
+            emptyList(),
+            splitTranslationChunks("Hello World", 2),
+        )
+        assertEquals(
+            emptyList(),
+            splitTranslationChunks("Hello\n\nWorld", 2),
+        )
+    }
 }

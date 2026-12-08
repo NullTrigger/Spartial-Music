@@ -43,7 +43,12 @@ class LyricsTranslation @Inject constructor(
         .callTimeout(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    /** Translates visible line text while retaining line timestamps and order. */
+    /**
+     * Translates visible line text while retaining line timestamps and order.
+     * Lines are batched into one request joined by newlines; a response that
+     * cannot be matched back to the input line-by-line falls back to per-line
+     * retries so lyrics never shift against the wrong timestamps.
+     */
     suspend fun translate(lines: List<LyricLine>, targetLanguage: String): List<LyricLine> {
         if (lines.isEmpty()) return emptyList()
         val target = normalizeLanguage(targetLanguage)
@@ -54,14 +59,14 @@ class LyricsTranslation @Inject constructor(
         val batches = buildBatches(lines)
         for (batch in batches) {
             val response = requestWithRetry(batch.text, target)
-            val chunks = response.split(LINE_DELIMITER)
-            if (chunks.size == batch.indices.size && chunks.none(String::isBlank)) {
+            val chunks = splitTranslationChunks(response, batch.indices.size)
+            if (chunks.isNotEmpty()) {
                 batch.indices.forEachIndexed { index, lineIndex ->
                     translatedByIndex[lineIndex] = chunks[index].trim()
                 }
             } else {
-                // Some translation responses normalize private-use characters.
-                // Retry those lines separately rather than risk shifting lyrics
+                // The endpoint sometimes merges or drops a line. Retry the
+                // affected lines individually rather than risk shifting lyrics
                 // against the wrong playback timestamps.
                 batch.indices.forEach { lineIndex ->
                     translatedByIndex[lineIndex] =
@@ -215,7 +220,13 @@ class LyricsTranslation @Inject constructor(
         private const val REQUEST_ATTEMPTS = 3
         private const val RETRY_DELAY_MS = 750L
         private const val CACHE_SIZE = 32
-        private const val LINE_DELIMITER = "\uE000"
+        /**
+         * Batches join lines with plain newlines because the gtx endpoint splits
+         * its translation segments on newlines itself. A private-use delimiter
+         * instead comes back as one merged segment, forcing every batch into
+         * the slow per-line retry path.
+         */
+        private const val LINE_DELIMITER = "\n"
         private const val USER_AGENT = "Spartial Music/1.0 (Android)"
     }
 }
@@ -227,4 +238,17 @@ internal fun applyTranslations(
 ): List<LyricLine> = original.mapIndexed { index, line ->
     val translated = translatedByIndex[index]
     if (translated == null) line else line.copy(text = translated, words = emptyList())
+}
+
+/**
+ * The gtx endpoint answers one request with one translation segment per input
+ * newline, and a segment may itself carry the trailing newline. Anything that
+ * cannot be matched one-to-one to the input lines yields an empty list so the
+ * caller falls back to per-line retries.
+ */
+internal fun splitTranslationChunks(response: String, expectedCount: Int): List<String> {
+    var chunks = response.split('\n')
+    if (chunks.last().isEmpty()) chunks = chunks.dropLast(1)
+    if (chunks.size != expectedCount || chunks.any(String::isBlank)) return emptyList()
+    return chunks
 }

@@ -42,6 +42,14 @@ object LyricsParser {
         RegexOption.IGNORE_CASE,
     )
 
+    /**
+     * `[offset:…]` — provider timestamp correction. A positive value means the
+     * lyrics are shifted late relative to the audio, so every stamp is moved
+     * earlier by it (`timeMs − offset`), matching foobar2000's convention.
+     * When several appear, the last one wins.
+     */
+    private val OFFSET = Regex("""^\[offset:\s*([+-]?\d+)\s*]$""", RegexOption.IGNORE_CASE)
+
     /** `v1:`, `v2:` — the duet voice a line belongs to. */
     private val AGENT_PREFIX = Regex("""^v\d+:\s*""")
 
@@ -83,9 +91,15 @@ object LyricsParser {
 
     private fun parseTimed(raw: String): List<LyricLine> {
         val out = mutableListOf<LyricLine>()
+        var offsetMs = 0L
         raw.replace("\r\n", "\n").replace('\r', '\n').lineSequence().forEach { line ->
             val trimmed = line.trim()
-            if (trimmed.isEmpty() || METADATA.matches(trimmed)) return@forEach
+            if (trimmed.isEmpty()) return@forEach
+            OFFSET.matchEntire(trimmed)?.let {
+                offsetMs = it.groupValues[1].toLongOrNull() ?: 0L
+                return@forEach
+            }
+            if (METADATA.matches(trimmed)) return@forEach
             val stamps = LINE_STAMP.findAll(trimmed).toList()
             if (stamps.isEmpty()) return@forEach
 
@@ -103,7 +117,20 @@ object LyricsParser {
                 out += LyricLine(timeMs = stampToMs(stamp), text = text, words = words)
             }
         }
-        return fillEnds(out.sortedBy { it.timeMs })
+        return fillEnds(out.sortedBy { it.timeMs }.map { applyOffset(it, offsetMs) })
+    }
+
+    /** Applies the `[offset:…]` correction; timestamps never go negative. */
+    private fun applyOffset(line: LyricLine, offsetMs: Long): LyricLine {
+        if (offsetMs == 0L) return line
+        val timeMs = (line.timeMs - offsetMs).coerceAtLeast(0L)
+        val endMs = (line.endMs - offsetMs).coerceAtLeast(timeMs)
+        val words = line.words.map {
+            val startMs = (it.startMs - offsetMs).coerceAtLeast(0L)
+            val wordEnd = (it.endMs - offsetMs).coerceAtLeast(startMs)
+            it.copy(startMs = startMs, endMs = wordEnd)
+        }
+        return line.copy(timeMs = timeMs, endMs = endMs, words = words)
     }
 
     private fun parseWords(content: String): List<LyricWord> {
