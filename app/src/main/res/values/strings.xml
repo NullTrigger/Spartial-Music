@@ -699,6 +699,7 @@
     <string name="library_spotify_service_failed">Spotify is temporarily unavailable. Retry in a moment.</string>
     <string name="library_spotify_empty">No Spotify playlists were returned for this account.</string>
     <string name="library_spotify_import_failed">Couldn’t import that Spotify playlist. Please retry.</string>
+    <string name="library_spotify_all_imported">All Spotify playlists are imported.</string>
     <string name="library_spotify_session_missing">Spotify needs to be reconnected in Settings → Integrations.</string>
     <string name="artist_songs_count">%1$d songs</string>
     <!-- Official Last.fm and Spotify integrations. -->

@@ -162,6 +162,15 @@ interface LibraryDao {
     suspend fun trackCount(playlistId: String): Int
 
     /**
+     * Track ids that came from a source import. Their format is
+     * `spotify-import:<remotePlaylistId>:<trackId>`, so the caller can tell
+     * which remote playlists already have a local copy. Re-emits when a
+     * playlist is imported and again when the local copy is deleted.
+     */
+    @Query("SELECT trackId FROM playlist_tracks WHERE trackId LIKE 'spotify-import:%'")
+    fun importedPlaylistTrackIds(): Flow<List<String>>
+
+    /**
      * The cover a local playlist shows: the first song's artwork, in playlist
      * order. Null when the playlist is empty or its first song has no cover,
      * which leaves the generated placeholder in place.

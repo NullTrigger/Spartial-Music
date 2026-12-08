@@ -37,6 +37,9 @@ import javax.inject.Singleton
 /** How many rows each ranking on the stats screen shows. */
 private const val STATS_RANK_LIMIT = 10
 
+/** Prefix of a cached track id that came from a Spotify playlist import. */
+private const val SPOTIFY_IMPORT_PREFIX = "spotify-import:"
+
 /**
  * Everything the user owns: likes, playlists, history. All of it lives in the
  * local Room database - there is no account and no sync (PRIVACY.md).
@@ -87,6 +90,20 @@ class LibraryRepository @Inject constructor(
      */
     val pinnedRemotePlaylistIds: Flow<Set<String>> =
         libraryDao.pinnedRemotePlaylistIds().map { rows -> rows.toHashSet() }
+
+    /**
+     * Spotify playlist ids that already have a local copy. An imported track
+     * id is `spotify-import:<spotifyPlaylistId>:<trackId>`, so the playlist id
+     * is the middle part. This re-emits on import and on delete, which is what
+     * lets the Library hide a row that is already imported and show it again
+     * once the local copy is gone.
+     */
+    val importedSpotifyPlaylistIds: Flow<Set<String>> =
+        libraryDao.importedPlaylistTrackIds().map { trackIds ->
+            trackIds.mapNotNullTo(HashSet<String>()) { trackId ->
+                trackId.removePrefix(SPOTIFY_IMPORT_PREFIX).substringBefore(':').takeIf { it.isNotEmpty() }
+            }
+        }
 
     fun isLiked(trackId: String): Flow<Boolean> = libraryDao.isLiked(trackId)
 
