@@ -72,11 +72,11 @@ class LyricsTranslationTest {
         // With a merged single segment the count no longer matches, so the
         // caller retries each line individually instead of misaligning them.
         assertEquals(
-            emptyList(),
+            emptyList<String>(),
             splitTranslationChunks("Hello World", 2),
         )
         assertEquals(
-            emptyList(),
+            emptyList<String>(),
             splitTranslationChunks("Hello\n\nWorld", 2),
         )
     }
