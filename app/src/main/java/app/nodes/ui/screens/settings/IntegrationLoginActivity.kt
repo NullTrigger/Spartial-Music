@@ -7,6 +7,7 @@ package app.nodes.ui.screens.settings
 
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.util.TypedValue
@@ -32,7 +33,9 @@ import app.nodes.core.integrations.IntegrationService
 import app.nodes.core.integrations.spotify.SpotifyApi
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** Extras this activity reads. */
@@ -70,6 +73,21 @@ class IntegrationLoginActivity : ComponentActivity() {
     /** One line under the header: what the page is doing, always. */
     private lateinit var statusLine: TextView
 
+    /** Temporary: the page's host and whether `sp_dc` is present. */
+    private lateinit var diagLine: TextView
+
+    /** The poll that closes on a captured session without any page callback. */
+    private var sessionPollJob: Job? = null
+
+    /** Set by the first close, so a later poll cannot turn a cancel into a success. */
+    private var closing = false
+
+    /** The host the page is currently on, for the temporary debug line only. */
+    private var currentHost: String? = null
+
+    /** Last known cookie presence, so the debug line never reads the store itself. */
+    private var sessionPresent = false
+
     /** The container the page sits in, so a dead renderer can be replaced. */
     private lateinit var pageSlot: LinearLayout
 
@@ -102,7 +120,18 @@ class IntegrationLoginActivity : ComponentActivity() {
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setPadding(dp(16), dp(12), dp(8), dp(12))
-            setOnClickListener { finish() }
+            setOnClickListener { cancelAndFinish() }
+        }
+        // A sign-in page can leave the user sitting on a "Logged in" screen
+        // whose next step never navigates this WebView. Done closes from the
+        // cookie store alone, and says so plainly when there is no session yet.
+        val done = TextView(this).apply {
+            text = getString(R.string.integrations_done)
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setPadding(dp(8), dp(12), dp(16), dp(12))
+            setOnClickListener { onDoneTapped() }
+            visibility = if (isSpotify) android.view.View.VISIBLE else android.view.View.GONE
         }
         val title = TextView(this).apply {
             text = getString(titleRes)
@@ -116,12 +145,19 @@ class IntegrationLoginActivity : ComponentActivity() {
             setPadding(dp(4), dp(28), dp(16), dp(8))
             addView(cancel)
             addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(done)
         }
         statusLine = TextView(this).apply {
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(dp(16), dp(4), dp(16), dp(8))
             // Quiet while everything works: the line only speaks on failure.
+            visibility = android.view.View.GONE
+        }
+        diagLine = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setPadding(dp(16), 0, dp(16), dp(6))
             visibility = android.view.View.GONE
         }
         val page = buildWebView(url)
@@ -136,6 +172,9 @@ class IntegrationLoginActivity : ComponentActivity() {
             addView(statusLine, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             ))
+            addView(diagLine, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
             addView(page, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
             ))
@@ -146,9 +185,15 @@ class IntegrationLoginActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val current = webView
-                if (current?.canGoBack() == true) current.goBack() else finish()
+                if (current?.canGoBack() == true) current.goBack() else cancelAndFinish()
             }
         })
+
+        // The session can land in the cookie store without this activity's
+        // WebView ever being asked to navigate again - the account page after
+        // sign-in is the end of the flow. Watch the store itself for as long
+        // as the page is open instead of waiting for a callback.
+        if (isSpotify) startSessionPoll()
     }
 
     /**
@@ -186,6 +231,8 @@ class IntegrationLoginActivity : ComponentActivity() {
                 val uri = request.url
                 if (uri.scheme == IntegrationRedirect.SCHEME) {
                     redirect.accept(uri)
+                    closing = true
+                    stopSessionPoll()
                     setResult(RESULT_OK)
                     finish()
                     return true
@@ -205,6 +252,19 @@ class IntegrationLoginActivity : ComponentActivity() {
                 super.onPageStarted(view, url, favicon)
                 statusLine.visibility = android.view.View.GONE
                 statusLine.setOnClickListener(null)
+                rememberHost(url)
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                super.onPageFinished(view, url)
+                rememberHost(url)
+                if (url.isSpotifyHost()) finishIfSessionCaptured()
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                rememberHost(url)
+                if (url.isSpotifyHost()) finishIfSessionCaptured()
             }
 
             override fun onReceivedError(
@@ -258,13 +318,96 @@ class IntegrationLoginActivity : ComponentActivity() {
      * disabled" DRM screen from ever being seen.
      */
     private fun finishIfSessionCaptured(): Boolean {
-        if (!isSpotifyLogin || !SpotifyApi.hasWebSessionCookie()) return false
+        if (!canFinishOnSession()) return false
+        if (!SpotifyApi.hasWebSessionCookie()) return false
+        return finishCaptured()
+    }
+
+    /** True while a captured session may still close this page. */
+    private fun canFinishOnSession(): Boolean = isSpotifyLogin && !closing
+
+    /**
+     * Closes with RESULT_OK for a session already known to be present. Only
+     * reached once per page: `closing` keeps a later cancel from being turned
+     * into a success.
+     */
+    private fun finishCaptured(): Boolean {
+        if (!canFinishOnSession()) return false
         // Persist the cookie before the caller reads it: right after a Google
         // verification flow the value can otherwise still be in-memory only.
         runCatching { CookieManager.getInstance().flush() }
+        sessionPresent = true
+        closing = true
+        stopSessionPoll()
         setResult(RESULT_OK)
         finish()
         return true
+    }
+
+    /** Leaves with no result, so the caller saves nothing. */
+    private fun cancelAndFinish() {
+        if (closing) return
+        closing = true
+        stopSessionPoll()
+        setResult(RESULT_CANCELED)
+        finish()
+    }
+
+    /**
+     * Watches the cookie store until the session appears or the page closes.
+     * The WebView is often done navigating well before the session is written
+     * - and after an account-page sign-in it may never navigate again - so this
+     * cannot hang off a navigation callback.
+     */
+    private fun startSessionPoll() {
+        if (!isSpotifyLogin || sessionPollJob?.isActive == true) return
+        sessionPollJob = lifecycleScope.launch {
+            while (isActive && !isFinishing && !isDestroyed) {
+                // On the main thread, as every other CookieManager call here is.
+                // One read per tick, shared by the debug line and the close.
+                sessionPresent = SpotifyApi.hasWebSessionCookie()
+                updateDiagLine()
+                if (sessionPresent && finishCaptured()) return@launch
+                delay(SESSION_POLL_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun stopSessionPoll() {
+        sessionPollJob?.cancel()
+        sessionPollJob = null
+    }
+
+    private fun onDoneTapped() {
+        if (finishIfSessionCaptured()) return
+        statusLine.text = getString(R.string.integrations_spotify_no_session)
+        statusLine.visibility = android.view.View.VISIBLE
+        statusLine.setOnClickListener(null)
+    }
+
+    /** Remembers the page's host for the debug line. Never keeps a URL. */
+    private fun rememberHost(url: String?) {
+        val host = url?.let { runCatching { Uri.parse(it).host }.getOrNull() }
+        currentHost = host?.takeIf { it.isNotBlank() }
+        updateDiagLine()
+    }
+
+    /**
+     * Temporary: the current host and whether `sp_dc` is present. Deliberately
+     * no cookie value, no query string and no token - only presence, and only
+     * from the value the poll last read.
+     */
+    private fun updateDiagLine() {
+        if (!isSpotifyLogin || closing) return
+        val presence = if (sessionPresent) "yes" else "no"
+        diagLine.text = "${currentHost ?: "-"}  sp_dc: $presence"
+        diagLine.visibility = android.view.View.VISIBLE
+    }
+
+    /** The sign-in hosts whose pages may finish the flow. */
+    private fun String?.isSpotifyHost(): Boolean {
+        val host = this?.let { runCatching { Uri.parse(it).host }.getOrNull() } ?: return false
+        return host.equals(SPOTIFY_HOST, ignoreCase = true) || host.endsWith("." + SPOTIFY_HOST)
     }
 
     /**
@@ -309,6 +452,7 @@ class IntegrationLoginActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        stopSessionPoll()
         webView?.destroy()
         webView = null
         super.onDestroy()
@@ -321,7 +465,9 @@ class IntegrationLoginActivity : ComponentActivity() {
      */
     private companion object {
         const val TAG = "IntegrationLogin"
+        const val SPOTIFY_HOST = "spotify.com"
         const val SPOTIFY_PLAYER_HOST = "open.spotify.com"
+        const val SESSION_POLL_INTERVAL_MS = 500L
         const val COOKIE_RETRY_ATTEMPTS = 3
         const val COOKIE_RETRY_DELAY_MS = 300L
         const val MAX_FAILED_REDIRECT_CYCLES = 2

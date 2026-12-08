@@ -8,6 +8,7 @@ package app.nodes.core.integrations.spotify
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -80,6 +81,7 @@ class SpotifyTokenHarvest @Inject constructor(
             val stillNow = System.currentTimeMillis()
             cachedToken?.takeIf { stillNow < tokenExpiresAtMs - 30_000L }?.let { return@withLock it }
             val harvested = withContext(Dispatchers.Main) { harvestViaWebView(session) } ?: return@withLock null
+            Log.d(DIAG_TAG, "harvest captured token (clientId present=${harvested.clientId != null})")
             cachedToken = harvested.token
             tokenExpiresAtMs = harvested.expiresAt
             harvested.clientId?.let { cachedClientId = it }
@@ -138,7 +140,9 @@ class SpotifyTokenHarvest @Inject constructor(
                 }
                 loadUrl(PLAYER_URL)
             }
-            withTimeoutOrNull(HARVEST_TIMEOUT_MS) { deferred.await() }
+            withTimeoutOrNull(HARVEST_TIMEOUT_MS) { deferred.await() }.also { token ->
+                if (token == null) Log.d(DIAG_TAG, "harvest timed out after ${HARVEST_TIMEOUT_MS}ms")
+            }
         } catch (_: Exception) {
             null
         } finally {
@@ -183,6 +187,8 @@ class SpotifyTokenHarvest @Inject constructor(
     private data class HarvestedToken(val token: String, val expiresAt: Long, val clientId: String?)
 
     private companion object {
+        /** Temporary diagnostic tag; filter logcat with `adb logcat -s SpotifyDiag`. */
+        const val DIAG_TAG = "SpotifyDiag"
         const val BRIDGE_NAME = "SpartialSpotifyTokenBridge"
         const val HARVEST_TIMEOUT_MS = 20_000L
         const val DEFAULT_TOKEN_LIFETIME_MS = 3_600_000L

@@ -6,6 +6,7 @@
 package app.nodes.core.integrations.spotify
 
 import android.net.Uri
+import android.util.Log
 import android.webkit.CookieManager
 import app.nodes.core.integrations.IntegrationService
 import app.nodes.core.integrations.IntegrationVault
@@ -131,13 +132,27 @@ class SpotifyApi @Inject constructor(
                 val library = page.obj("data")?.obj("me")?.obj("libraryV3")
                     ?: throw SpotifyPlaylistException(SpotifyPlaylistLoadIssue.RESPONSE)
                 val rawItems = library.arr("items").orEmpty()
+                val skippedTypenames = linkedSetOf<String>()
+                val beforePage = result.size
                 rawItems.forEach { element ->
                     val wrapper = element.jsonObject.obj("item") ?: return@forEach
-                    if (!wrapper.str("__typename").orEmpty().contains("Playlist", ignoreCase = true)) return@forEach
+                    if (!wrapper.str("__typename").orEmpty().contains("Playlist", ignoreCase = true)) {
+                        skippedTypenames += wrapper.str("__typename").orEmpty()
+                        return@forEach
+                    }
                     val data = wrapper.obj("data") ?: return@forEach
-                    if (data.str("__typename") != "Playlist") return@forEach
-                    val uri = wrapper.str("_uri") ?: return@forEach
-                    val name = data.str("name").orEmpty().takeIf(String::isNotBlank) ?: return@forEach
+                    if (data.str("__typename") != "Playlist") {
+                        skippedTypenames += "data:" + data.str("__typename").orEmpty()
+                        return@forEach
+                    }
+                    val uri = wrapper.str("_uri") ?: run {
+                        skippedTypenames += "no-uri"
+                        return@forEach
+                    }
+                    val name = data.str("name").orEmpty().takeIf(String::isNotBlank) ?: run {
+                        skippedTypenames += "no-name"
+                        return@forEach
+                    }
                     val ownerName = data.obj("ownerV2")?.obj("data")?.str("name")
                     result += SpotifyPlaylist(
                         id = uri.substringAfterLast(':'),
@@ -150,9 +165,15 @@ class SpotifyApi @Inject constructor(
                     )
                 }
                 val total = library.int("totalCount") ?: rawItems.size
+                Log.d(
+                    DIAG_TAG,
+                    "playlists page offset=$offset raw=${rawItems.size} parsed=${result.size - beforePage} " +
+                        "total=$total skipped=${skippedTypenames.toList()}",
+                )
                 offset += rawItems.size
                 if (rawItems.isEmpty() || offset >= total) break
             }
+            Log.d(DIAG_TAG, "playlists done count=${result.size}")
             result
         } }
     }
@@ -308,6 +329,7 @@ class SpotifyApi @Inject constructor(
             }
 
             if (response.status == 401 && !retriedAuth) {
+                Log.d(DIAG_TAG, "pathfinder op=$operation http=401 retrying with a fresh token")
                 retriedAuth = true
                 clearTokenCache()
                 token = bearer()
@@ -315,6 +337,7 @@ class SpotifyApi @Inject constructor(
                 continue
             }
             if (response.status !in 200..299) {
+                Log.d(DIAG_TAG, "pathfinder op=$operation http=${response.status}")
                 val issue = when (response.status) {
                     401 -> SpotifyPlaylistLoadIssue.AUTHENTICATION
                     403 -> SpotifyPlaylistLoadIssue.ACCESS_DENIED
@@ -326,11 +349,20 @@ class SpotifyApi @Inject constructor(
             }
 
             val root = runCatching { json.parseToJsonElement(response.payload).jsonObject }
-                .getOrElse { throw SpotifyPlaylistException(SpotifyPlaylistLoadIssue.RESPONSE) }
+                .getOrElse {
+                    Log.d(DIAG_TAG, "pathfinder op=$operation http=${response.status} unparsable json")
+                    throw SpotifyPlaylistException(SpotifyPlaylistLoadIssue.RESPONSE)
+                }
             val errors = root.arr("errors").orEmpty()
             val messages = errors.mapNotNull { it.jsonObject.str("message") }
             val notFound = messages.any { it.contains("PersistedQueryNotFound", ignoreCase = true) }
+            Log.d(
+                DIAG_TAG,
+                "pathfinder op=$operation http=${response.status} errors=${messages.size}" +
+                    if (messages.isEmpty()) "" else " messages=${messages.take(3)}",
+            )
             if (notFound && alternateHash != null && !retriedHash && alternateHash != attemptedHash) {
+                Log.d(DIAG_TAG, "pathfinder op=$operation PersistedQueryNotFound, retrying the alternate hash")
                 retriedHash = true
                 attemptedHash = alternateHash
                 continue
@@ -506,11 +538,16 @@ class SpotifyApi @Inject constructor(
     private fun JsonObject.long(key: String): Long? = str(key)?.toLongOrNull()
 
     companion object {
+        /** Temporary diagnostic tag; filter logcat with `adb logcat -s SpotifyDiag`. */
+        private const val DIAG_TAG = "SpotifyDiag"
+
         /** Where the listener's `sp_dc` session cookie is read from. Spotify
-         *  sets it on `.spotify.com`, and some flows surface it under either
-         *  host first, so both are checked. */
+         *  sets it on `.spotify.com`, and the sign-in flow surfaces it under
+         *  one of these hosts first, so each is checked. */
         private const val COOKIE_URL = "https://open.spotify.com"
         private const val COOKIE_URL_ACCOUNTS = "https://accounts.spotify.com"
+        private const val COOKIE_URL_WWW = "https://www.spotify.com"
+        private val COOKIE_HOSTS = listOf(COOKIE_URL, COOKIE_URL_ACCOUNTS, COOKIE_URL_WWW)
         private const val PLAYER_URL = "https://open.spotify.com/"
         private const val CLIENT_TOKEN_URL = "https://clienttoken.spotify.com/v1/clienttoken"
         private const val PATHFINDER_URL = "https://api-partner.spotify.com/pathfinder/v2/query"
@@ -553,8 +590,13 @@ class SpotifyApi @Inject constructor(
         fun hasWebSessionCookie(): Boolean = sessionCookie() != null
 
         /** The listener's `sp_dc` session cookie, or null. Read once and never logged. */
-        private fun sessionCookie(): String? =
-            sessionCookie(COOKIE_URL) ?: sessionCookie(COOKIE_URL_ACCOUNTS)
+        private fun sessionCookie(): String? {
+            // The cookie is written by the page's process-global store and can
+            // still be in memory only; flush so this read - and the caller's
+            // later read - sees it.
+            runCatching { CookieManager.getInstance().flush() }
+            return COOKIE_HOSTS.firstNotNullOfOrNull { sessionCookie(it) }
+        }
 
         private fun sessionCookie(url: String): String? = runCatching {
             CookieManager.getInstance().getCookie(url).orEmpty()

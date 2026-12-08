@@ -709,6 +709,7 @@
     <string name="integrations_connect">Connect</string>
     <string name="integrations_working">Working…</string>
     <string name="integrations_cancel">Cancel</string>
+    <string name="integrations_done">Done</string>
     <string name="integrations_open_in_browser">Open in browser</string>
     <string name="integrations_auth_note">Both routes keep only the session key, encrypted here. The sign-in page is Last.fm\'s own and returns only its code; the password route sends your details once over HTTPS to Last.fm and never stores them.</string>
     <string name="integrations_page_failed">The page could not load. Check your connection, or open it in your browser instead.</string>
@@ -737,6 +738,7 @@
     <string name="integrations_spotify_connect">Connect Spotify</string>
     <string name="integrations_spotify_hint">Signs in on Spotify’s own page inside the app and keeps the resulting web session cookie, encrypted, to read your playlists. Unofficial: no app registration is needed, and it can break at any time. Playlist imports use metadata only and are saved as local playlists.</string>
     <string name="integrations_spotify_session_retry">Signed in, but Spotify did not create a session. Tap to retry.</string>
+    <string name="integrations_spotify_no_session">No Spotify session cookie found. Use \'Paste a Spotify session instead\' in Settings → Integrations.</string>
     <string name="integrations_spotify_load_playlists">Choose a playlist to import</string>
     <string name="integrations_spotify_import_file">Import a Spotify playlist file</string>
     <string name="integrations_spotify_import_file_hint">Select a Spotify CSV playlist export. Metadata only; no password or token is requested.</string>

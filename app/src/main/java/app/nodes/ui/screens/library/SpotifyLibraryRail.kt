@@ -5,6 +5,7 @@
 
 package app.nodes.ui.screens.library
 
+import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -53,6 +55,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** Temporary diagnostic tag; filter logcat with `adb logcat -s SpotifyDiag`. */
+private const val SPOTIFY_DIAG_TAG = "SpotifyDiag"
+
 data class SpotifyRailState(
     val enabled: Boolean = false,
     val connected: Boolean = false,
@@ -83,6 +88,10 @@ class SpotifyRailViewModel @Inject constructor(
             prefs.flow.collect { settings ->
                 val hasSession = api.isConnected()
                 val shouldShow = settings.spotifyConnected || hasSession
+                Log.d(
+                    SPOTIFY_DIAG_TAG,
+                    "rail prefs emission: prefConnected=${settings.spotifyConnected} hasSession=$hasSession enabled=$shouldShow",
+                )
                 _state.value = _state.value.copy(
                     enabled = shouldShow,
                     connected = hasSession,
@@ -102,10 +111,22 @@ class SpotifyRailViewModel @Inject constructor(
     }
 
     private fun load(force: Boolean = false) = viewModelScope.launch {
-        if (!force && loaded) return@launch
+        Log.d(SPOTIFY_DIAG_TAG, "rail load start: force=$force alreadyLoaded=$loaded")
+        if (!force && loaded) {
+            Log.d(SPOTIFY_DIAG_TAG, "rail load skipped: already loaded")
+            return@launch
+        }
         _state.value = _state.value.copy(loading = true, loadFailed = false, loadIssue = null)
         val result = api.playlists()
         val issue = (result.exceptionOrNull() as? SpotifyPlaylistException)?.issue
+        if (result.isSuccess) {
+            Log.d(SPOTIFY_DIAG_TAG, "rail load ok: count=${result.getOrNull()?.size ?: 0}")
+        } else {
+            Log.d(
+                SPOTIFY_DIAG_TAG,
+                "rail load failed: issue=${issue ?: "none"} error=${result.exceptionOrNull()?.javaClass?.simpleName}",
+            )
+        }
         _state.value = _state.value.copy(
             loading = false,
             connected = api.isConnected(),
@@ -207,6 +228,9 @@ class SpotifyRailViewModel @Inject constructor(
 @Composable
 fun SpotifyLibraryRail(viewModel: SpotifyRailViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.enabled, state.loading) {
+        Log.d(SPOTIFY_DIAG_TAG, "rail composed: enabled=${state.enabled} loading=${state.loading}")
+    }
     if (!state.enabled && !state.loading) return
     Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
         Text(
