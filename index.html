@@ -6,6 +6,7 @@
 <title>Spartial Music: a quieter way to experience music</title>
 <meta name="description" content="Spartial is a free, open-source Android music app built around simplicity, discovery and listening together.">
 <meta name="theme-color" content="#050507">
+<meta name="google-site-verification" content="c6wLvcWHfKITNy0oAsQPNv9uqIheCfVpgGWXHW28lTo" />
 <meta property="og:title" content="Spartial Music">
 <meta property="og:description" content="A quieter way to experience music. Free and open source for Android.">
 <meta property="og:type" content="website">
@@ -343,16 +344,19 @@ footer{border-top:1px solid var(--ln);padding:44px 0 0;overflow:hidden;color:var
 <p class="sub rv">What changed in the latest release. The full notes live on GitHub.</p>
 <div class="tl rv">
 <div class="rel">
-<div class="rh"><h3>Spartial v1.0.1: Playlist and Player Update</h3><span class="tag">Latest</span></div>
-<p style="font-size:20px;color:var(--ink);margin:6px 0 12px;font-weight:600">Your playlists, where they belong.</p>
-<p>This update brings YouTube Music playlists into the add-to-playlist picker, adds pinning for remote playlists, and makes the equalizer and sign-in flow behave the way they should.</p>
+<div class="rh"><h3>Spartial v1.1.0: Lyrics and Spotify Update</h3><span class="tag">Latest</span></div>
+<p style="font-size:20px;color:var(--ink);margin:6px 0 12px;font-weight:600">Lyrics in your own language, and Spotify that works again.</p>
+<p>Lyrics now translate into your own language while the song plays, and a shifted LRC file finally lines up. Spotify playlists load again through the web player's own API, and the equalizer became one response curve you can export.</p>
 <div class="cl">
-<details open><summary>YouTube Music playlists</summary><ul><li>Your account playlists now appear in “Add to playlist” instead of sending you to “Create a playlist.”</li><li>Pin YouTube Music playlists from the overflow menu, alongside local playlists.</li><li>The picker refreshes when it opens, so playlists created elsewhere show up.</li></ul></details>
-<details open><summary>Equalizer</summary><ul><li>Band labels stay on one line at ±10 dB, and the sliders no longer get pushed down.</li><li>The equalizer reconnects when playback starts instead of staying stuck on “Not available on this device.”</li></ul></details>
-<details open><summary>Sign-in and profile</summary><ul><li>A successful Google or YouTube Music login goes straight to avatar selection.</li><li>Your account name replaces the default “Listener” name; a name you chose is never overwritten.</li><li>Existing signed-in installs adopt the account name on the next app start.</li></ul></details>
+<details open><summary>Lyrics</summary><ul><li>Translate the lyrics of the song you are listening to into 20 languages, shown under the original lines and cached per song.</li><li>LRC <code>[offset:...]</code> tags are now applied, so a shifted file no longer plays out of step.</li><li>The source that answered is always credited, and a failed provider can be retried from the lyrics screen.</li></ul></details>
+<details open><summary>Spotify</summary><ul><li>Playlists in Library and "Made for you on Spotify" on Home load again, through the web player's own API.</li><li>Optional animated Canvas covers for the song that is playing.</li><li>An imported playlist stops offering to import itself a second time.</li></ul></details>
+<details open><summary>Player and queue</summary><ul><li>Play next inserts after the playing track, Add to queue appends, and the queue no longer doubles a song.</li><li>The queue continues from the playing song's own radio instead of drifting into unrelated trending videos.</li><li>The player shows the audio quality it is actually playing.</li></ul></details>
+<details open><summary>Look and feel</summary><ul><li>Home's banner dissolves into the dominant colour of whichever song it shows.</li><li>The tab bar's selected tab takes its colour from the artwork of the playing track.</li></ul></details>
+<details open><summary>Equalizer</summary><ul><li>The band sliders are one response curve: touch picks the nearest band and the drag moves that one.</li><li>Bass boost and the virtualizer are always visible, with the reason written under them when a device has neither.</li><li>Export and import the whole setup as one file; a curve from a 3-band phone keeps its shape on a 10-band tablet.</li></ul></details>
+<details open><summary>Fixes</summary><ul><li>Google and WebView logins go straight to avatar selection.</li><li>YouTube Music playlists appear in "Add to playlist" and can be pinned.</li><li>The equalizer reconnects when playback starts instead of staying stuck on "Not available on this device."</li><li>Playlist tracks scroll through the hero banner, and the player's square tap flash is gone.</li></ul></details>
 </div>
 <div class="cg3">
-<div><h5>Thank you</h5><p style="font-size:15px">Thanks for using Spartial Music. Your feedback and reports are what make these updates possible.</p></div>
+<div><h5>One developer, one app</h5><p style="font-size:15px">Spartial Music is built by a single developer, not a company. Every report and every kind word is read by one person - it is what keeps the updates coming.</p></div>
 <div><h5>Join the community</h5><p style="font-size:15px">Release news and beta builds are on Telegram; the conversation is on Discord. <a href="https://t.me/spartialmusic">Telegram channel</a> · <a href="https://discord.gg/YcmeNZJh">Discord server</a>.</p></div>
 <div><h5>Credits</h5><p style="font-size:15px">Conceptualized and planned by M4TRX. Designed and developed by Chikku with Monograph Studio.</p><a class="studio-credit" href="https://monograph-e4p.pages.dev/" target="_blank" rel="noopener noreferrer"><img src="branding/monograph-studio.jpg" alt="Monograph Studio wordmark on a textured black background" loading="lazy"><span>Visit Monograph Studio →</span></a></div>
 </div>
